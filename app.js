@@ -127,7 +127,7 @@ $('b-google').onclick = async () => {
   if (error) showErr('cl-err', errText(error));
 };
 
-let tickets = [], collectorOpts = null, monthRows = [], printNext = false, stampId = null;
+let tickets = [], collectorOpts = null, monthRows = [], printNext = false, stampId = null, extras = [], extraMode = false;
 const PLATE = inner => `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" class="rim"/><circle cx="32" cy="32" r="20" class="well"/>${inner}</svg>`;
 function todayHTML(o) {
   if (!o) return `<div class="plate none">${PLATE('<path d="M24 26v6a3 3 0 0 0 6 0v-6M27 32v8M38 26c-2 0-3 3-3 6s1 3 3 3v5" class="ut"/>')}</div>
@@ -152,24 +152,30 @@ function renderCal() {
   $('m-label').textContent = monthRows.length === 1 ? 'ארוחה החודש' : 'ארוחות החודש';
 }
 async function cadetHome() {
-  try { [tickets, monthRows] = await Promise.all([rpc('my_tickets'), rpc('my_month', { p_from: monthStart() })]); }
+  try { [tickets, monthRows, extras] = await Promise.all([rpc('my_tickets'), rpc('my_month', { p_from: monthStart() }), me.can_order ? rpc('my_extras') : []]); }
   catch (e) { toast(errText(e)); return; }
-  const mine = tickets.find(t => t.mine);
+  const mine = tickets.find(t => t.mine && !t.extra_reason);
+  if (!extras.length) extraMode = false;
   const h = +new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: TZ }).format(new Date());
   $('hello').textContent = (h < 12 ? 'בוקר טוב' : h < 17 ? 'צהריים טובים' : 'ערב טוב') + ', ' + (me.name || '').split(/\s+/)[0];
   $('home-h').textContent = !mine ? 'איפה אוכלים היום?' : mine.collected_at ? 'בתיאבון!' : 'הארוחה שלך מחכה';
   const td = $('today'), st = !mine ? 'none' : mine.collected_at ? 'ate' : 'wait';
   if (td.dataset.st !== st) { td.dataset.st = st; td.innerHTML = todayHTML(mine); }
-  $('order-area').hidden = !!mine;
-  if (!mine) $('slist').innerHTML = suppliers.filter(s => s.active).map(s =>
+  $('xbox').hidden = !extras.length || extraMode;
+  $('xbox').innerHTML = extras.length ? `<span class="xic" dir="ltr" aria-hidden="true">+1</span><div class="tdx"><b>קיבלת ${extras.length > 1 ? extras.length + ' פתקים נוספים' : 'פתק נוסף'} מהקמ״ט</b><span>${esc(extras[0].reason)}</span><button class="btn pri" data-extra>הזמנה עם הפתק הנוסף</button></div>` : '';
+  $('order-area').hidden = !!mine && !extraMode;
+  $('oa-h').innerHTML = extraMode ? 'בחר ספק לפתק הנוסף · <button class="lnk" data-noextra>ביטול</button>' : 'בחר ספק';
+  if (!mine || extraMode) $('slist').innerHTML = suppliers.filter(s => s.active).map(s =>
     `<button class="sup" data-i="${s.id}"><span class="bdg" style="background:${COLORS[(s.id - 1) % COLORS.length]}">${esc(s.name[0])}</span><b>${esc(s.name)}</b><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B615A" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>`).join('');
-  const p = tickets.filter(t => !t.mine).length;
+  const p = tickets.filter(t => !t.mine || t.extra_reason).length;
   $('b-tix').hidden = !p;
-  $('b-tix').textContent = 'יש לך ' + (p > 1 ? p + ' פתקים' : 'פתק') + ' לאיסוף עבור חבר';
+  $('b-tix').textContent = p > 1 ? 'עוד ' + p + ' פתקים להצגה בקופה' : 'עוד פתק אחד להצגה בקופה';
   renderCal();
   if (cur !== 'cadet-sel') show('cadet-sel');
 }
 $('today').addEventListener('click', e => { if (e.target.closest('[data-showtix]')) showTix(); });
+$('xbox').addEventListener('click', e => { if (e.target.closest('[data-extra]')) { extraMode = true; $('today').dataset.st = ''; cadetHome().then(() => $('order-area').scrollIntoView({ behavior: 'smooth' })); } });
+$('order-area').addEventListener('click', e => { if (e.target.closest('[data-noextra]')) { extraMode = false; cadetHome(); } });
 $('b-tix').onclick = () => showTix();
 $('b-back-sel').onclick = () => { $('today').dataset.st = ''; cadetHome(); };
 
@@ -177,7 +183,8 @@ let pend = null;
 $('slist').onclick = async e => {
   const b = e.target.closest('.sup'); if (!b) return;
   const s = suppliers.find(x => x.id === +b.dataset.i); pend = s.id;
-  $('cv-t').textContent = 'להזמין מ' + s.name + '?';
+  $('cv-t').textContent = (extraMode ? 'פתק נוסף מ' : 'להזמין מ') + s.name + '?';
+  $('cv-sub').textContent = extraMode ? 'זה הפתק הנוסף שקיבלת מהקמ״ט. אחרי האישור לא ניתן לשנות.' : 'זו הארוחה שלך להיום. אחרי האישור לא ניתן לשנות.';
   $('cv-b').textContent = s.name[0]; $('cv-b').style.background = COLORS[(s.id - 1) % COLORS.length];
   if (!collectorOpts) { try { collectorOpts = await rpc('collector_options'); } catch (_) { collectorOpts = []; } }
   $('cv-col').innerHTML = '<option value="">אני אוסף בעצמי</option>' + collectorOpts.map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('');
@@ -191,7 +198,7 @@ $('cv-yes').onclick = async () => {
   const btn = $('cv-yes'); btn.disabled = true;
   const col = $('cv-col').value;
   try {
-    await rpc('place_order', { p_supplier: pend, p_collector: col === '' ? null : +col });
+    await rpc('place_order', { p_supplier: pend, p_collector: col === '' ? null : +col, p_extra: extraMode }); extraMode = false;
     closeCv(); tickets = await rpc('my_tickets'); printNext = true; showTix(); $('today').dataset.st = '';
   } catch (e) { toast(errText(e)); }
   finally { btn.disabled = false; }
@@ -205,7 +212,7 @@ function tHTML(t) {
   const got = !!t.collected_at;
   return `<div class="ticket ${got ? 'done' : ''} ${t.id === stampId ? 'stamped' : ''}" data-o="${t.id}" role="button" tabindex="0" aria-label="פתק ${esc(t.supplier)} עבור ${esc(t.eater_name)}">
   <div class="guil" aria-hidden="true"></div>
-  <span class="tag">${t.mine ? 'הפתק שלך' : 'עבור ' + esc(t.eater_name)}</span>
+  <span class="tag">${t.extra_reason ? 'פתק נוסף · ' + esc(t.extra_reason) : t.mine ? 'הפתק שלך' : 'עבור ' + esc(t.eater_name)}</span>
   <div class="check">${ck}</div><div style="font-weight:800;font-size:25px">${got ? 'ההזמנה נאספה' : 'ההזמנה נרשמה'}</div>
   <div class="tsup">${esc(t.supplier)}</div>
   ${got ? `<div class="stamp">נאסף ✓ ${hm(t.collected_at)}</div>` : `<div class="liveclk"><i class="dot"></i><b data-clock></b></div>`}<div class="perf"></div>
@@ -247,7 +254,7 @@ $('gv-yes').onclick = async () => {
   try { const id = gpend.id; await rpc('mark_collected', { p_order: id, p_collected: true }); closeG(); stampId = id; renderTix(); }
   catch (e) { toast(errText(e)); }
 };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCv(); closeG(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCv(); closeG(); closeX(); } });
 
 /* ================= קמ"ט ================= */
 let kview = 'today';
@@ -269,7 +276,8 @@ async function renderToday() {
     const c = act.map(s => t.filter(o => o.supplier_id === s.id).length), mx = Math.max(1, ...c);
     const bx = $('bars'); bx.classList.toggle('still', bx.dataset.n === String(act.length)); bx.dataset.n = act.length;
     bx.innerHTML = act.map((s, i) => `<div class="bar"><b title="${esc(s.name)}">${esc(s.name)}</b><div class="track"><i style="width:${c[i] / mx * 100}%;background:${COLORS[(s.id - 1) % COLORS.length]}"></i></div><em>${c[i]}</em></div>`).join('');
-    $('recent').innerHTML = t.slice(0, 10).map(o => `<tr><td>${hm(o.created_at)}</td><td>${esc(o.eater_name)}${o.collector_name ? `<span class="by">נאסף ע״י ${esc(o.collector_name)}</span>` : ''}</td><td>${esc(o.supplier)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">עוד אין הזמנות היום</td></tr>';
+    $('recent').innerHTML = t.slice(0, 10).map(o => `<tr><td>${hm(o.created_at)}</td><td>${esc(o.eater_name)} ${o.extra_reason ? `<span class="pill xt" title="${esc(o.extra_reason)}">פתק נוסף</span>` : ''}${o.collector_name ? `<span class="by">נאסף ע״י ${esc(o.collector_name)}</span>` : ''}</td><td>${esc(o.supplier)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">עוד אין הזמנות היום</td></tr>';
+    renderExtras();
   } catch (e) { toast(errText(e)); }
 }
 const supOpts = all => (all ? '<option value="">כל הספקים</option>' : '') + suppliers.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
@@ -280,7 +288,7 @@ async function renderOrders(refetch = true) {
   const q = $('q').value.trim(), s = $('fs').value;
   const r = ordersCache.filter(o => (s === '' || o.supplier_id == s) && (!q || (o.eater_name + ' ' + (o.collector_name || '')).includes(q)));
   $('ocount').textContent = r.length + ' הזמנות';
-  $('olist').innerHTML = r.map(o => `<tr><td>${dmy(o.meal_day)}</td><td>${hm(o.created_at)}</td><td>${esc(o.eater_name)}${o.collector_name ? `<span class="by">נאסף ע״י ${esc(o.collector_name)}</span>` : ''}</td><td>${esc(o.supplier)}</td><td>${o.collected_at ? '<span class="pill ok">נאסף ' + hm(o.collected_at) + '</span>' : '<span class="pill wait">טרם נאסף</span>'}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">אין הזמנות בתאריך הזה</td></tr>';
+  $('olist').innerHTML = r.map(o => `<tr><td>${dmy(o.meal_day)}</td><td>${hm(o.created_at)}</td><td>${esc(o.eater_name)} ${o.extra_reason ? `<span class="pill xt" title="${esc(o.extra_reason)}">פתק נוסף</span>` : ''}${o.collector_name ? `<span class="by">נאסף ע״י ${esc(o.collector_name)}</span>` : ''}</td><td>${esc(o.supplier)}</td><td>${o.collected_at ? '<span class="pill ok">נאסף ' + hm(o.collected_at) + '</span>' : '<span class="pill wait">טרם נאסף</span>'}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">אין הזמנות בתאריך הזה</td></tr>';
 }
 $('q').addEventListener('input', () => renderOrders(false));
 $('fs').addEventListener('input', () => renderOrders(false));
@@ -297,7 +305,7 @@ async function renderSum() {
   $('stotal').textContent = r.length;
   $('sdays').innerHTML = days.map(d => `<tr><td>${dow(d)} ${dmy(d)}</td><td class="num">${by[d]}</td></tr>`).join('') || '<tr><td colspan="2" class="empty">אין הזמנות בטווח</td></tr>';
   sumText = `שלום רב,\nלהלן סיכום הזמנות חניכי חבצלות ב${supName(s)}\nלתקופה ${dmy(f)}\u200F – ${dmy(t)}\u200F:\n\nסה״כ ${r.length} ארוחות\n\n` +
-    days.map(d => `${dow(d)} ${dmy(d)}\u200F – ${by[d]} ארוחות`).join('\n') + `\n\nבמקרה של אי־התאמה, נשמח שתעדכנו.\nתודה!`;
+    days.map(d => `${dow(d)} ${dmy(d)}\u200F – ${by[d]} ארוחות`).join('\n') + (r.some(o => o.extra_reason) ? `\n\nמתוכן ${r.filter(o => o.extra_reason).length} פתקים נוספים באישור הקמ״ט` : '') + `\n\nבמקרה של אי־התאמה, נשמח שתעדכנו.\nתודה!`;
   sumCsv = 'תאריך\tארוחות\n' + days.map(d => dmy(d) + '\t' + by[d]).join('\n') + '\nסה״כ\t' + r.length;
   $('stext').textContent = sumText;
 }
@@ -323,7 +331,7 @@ async function renderUsers(refetch = true) {
   const self = u => u.id === me.person_id;
   const roleSel = u => `<select data-f="role" data-u="${u.id}" aria-label="תפקיד">${['חניך', 'סגל', 'אחר'].map(o => `<option ${o === u.role ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
   const supSel = u => `<select data-f="supplier_id" data-u="${u.id}" aria-label="ספק"><option value="">—</option>${suppliers.map(x => `<option value="${x.id}" ${x.id === u.supplier_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
-  $('ulist').innerHTML = r.map(u => `<tr><td>${esc(u.full_name)}</td><td dir="ltr" style="text-align:right">${esc(u.email)}</td><td>${roleSel(u)}</td><td><input type="checkbox" data-f="is_admin" data-u="${u.id}" ${u.is_admin ? 'checked' : ''} ${self(u) ? 'disabled title="אי אפשר להסיר את עצמך"' : ''} aria-label="קמ״ט"></td><td>${supSel(u)}</td><td class="num">${counts[u.id] || 0}</td><td>${self(u) ? '' : `<button class="rm" data-rm="${u.id}">הסרה</button>`}</td></tr>`).join('') ||
+  $('ulist').innerHTML = r.map(u => `<tr><td>${esc(u.full_name)}</td><td dir="ltr" style="text-align:right">${esc(u.email)}</td><td>${roleSel(u)}</td><td><input type="checkbox" data-f="is_admin" data-u="${u.id}" ${u.is_admin ? 'checked' : ''} ${self(u) ? 'disabled title="אי אפשר להסיר את עצמך"' : ''} aria-label="קמ״ט"></td><td>${supSel(u)}</td><td class="num">${counts[u.id] || 0}</td><td style="display:flex;gap:4px;justify-content:flex-end">${u.role !== 'אחר' ? `<button class="got" data-xg="${u.id}">פתק נוסף</button>` : ''}${self(u) ? '' : `<button class="rm" data-rm="${u.id}">הסרה</button>`}</td></tr>`).join('') ||
     `<tr><td colspan="7" class="empty">${people.length ? 'לא נמצאו מורשים' : 'הרשימה ריקה. אפשר להוסיף אנשים או לייבא מאקסל'}</td></tr>`;
 }
 $('uq').addEventListener('input', () => renderUsers(false));
@@ -335,7 +343,27 @@ $('ulist').addEventListener('change', async e => {
   if (error) { toast(errText(error)); renderUsers(); return; }
   u[f] = v; toast('ההרשאות של ' + u.full_name + ' עודכנו'); renderUsers(false);
 });
+let xgPerson = null;
+const closeX = () => { $('xveil').classList.remove('on'); xgPerson = null; };
+$('xv-no').onclick = closeX;
+$('xveil').onclick = e => { if (e.target.id === 'xveil') closeX(); };
+$('xv-c').onclick = e => { const b = e.target.closest('button'); if (b) { $('xv-r').value = b.textContent; $('xv-r').focus(); } };
+$('xv-yes').onclick = async () => {
+  if (!xgPerson) return; const btn = $('xv-yes'); btn.disabled = true;
+  try { await rpc('grant_extra', { p_person: xgPerson.id, p_reason: $('xv-r').value }); toast(xgPerson.full_name + ' קיבל פתק נוסף להיום'); closeX(); }
+  catch (e) { toast(errText(e)); } finally { btn.disabled = false; }
+};
+async function renderExtras() {
+  let x = []; try { x = await rpc('extras_today'); } catch (e) { return; }
+  $('xlist').innerHTML = x.map(g => `<tr><td>${esc(g.full_name)}</td><td>${esc(g.reason)}</td><td>${esc(g.granted_by || '')}</td><td>${g.used ? '<span class="pill ok">נוצל</span>' : '<span class="pill wait">טרם נוצל</span>'}</td><td>${g.used ? '' : `<button class="rm" data-xr="${g.id}">ביטול</button>`}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">לא ניתנו פתקים נוספים היום</td></tr>';
+}
+$('xlist').onclick = async e => {
+  const b = e.target.closest('[data-xr]'); if (!b) return;
+  try { await rpc('revoke_extra', { p_grant: +b.dataset.xr }); toast('הפתק הנוסף בוטל'); renderExtras(); } catch (err) { toast(errText(err)); }
+};
 $('ulist').onclick = async e => {
+  const xg = e.target.closest('[data-xg]');
+  if (xg) { xgPerson = people.find(x => x.id === +xg.dataset.xg); $('xv-t').textContent = 'פתק נוסף ל' + xgPerson.full_name; $('xv-r').value = ''; $('xveil').classList.add('on'); setTimeout(() => $('xv-r').focus(), 50); return; }
   const b = e.target.closest('[data-rm]'); if (!b) return;
   const u = people.find(x => x.id === +b.dataset.rm);
   const { error } = await sb.from('people').update({ active: false }).eq('id', u.id);
@@ -379,12 +407,12 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => kgo(b.dataset.v
 async function renderS() {
   $('sdlabel').textContent = dow(today()) + ' · ' + dmy(today());
   let mine;
-  try { mine = await rpc('orders_report', { p_from: monthStart(), p_to: today() }); } catch (e) { toast(errText(e)); return; }
+  try { mine = await rpc('orders_report', { p_from: monthStart(), p_to: today(), p_supplier: me.supplier_id }); } catch (e) { toast(errText(e)); return; }
   const t = mine.filter(o => o.meal_day === today()).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
   const by = {}; mine.forEach(o => by[o.meal_day] = (by[o.meal_day] || 0) + 1);
   countUp($('s-today'), t.length); countUp($('s-month'), mine.length);
   $('s-got').innerHTML = t.filter(o => o.collected_at).length + `<small style="font-size:18px;color:var(--mut);font-weight:400"> מתוך ${t.length}</small>`;
-  $('s-list').innerHTML = t.map(o => `<tr><td>${hm(o.created_at)}</td><td>${esc(o.eater_name)}</td><td>${o.collector_name ? esc(o.collector_name) : 'בעצמו'}</td><td><button class="got ${o.collected_at ? 'on' : ''}" data-got="${o.id}" data-on="${o.collected_at ? 1 : 0}">${o.collected_at ? '✓ נאסף ' + hm(o.collected_at) : 'סימון נאסף'}</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">עוד אין הזמנות היום</td></tr>';
+  $('s-list').innerHTML = t.map(o => `<tr><td>${hm(o.created_at)}</td><td>${esc(o.eater_name)} ${o.extra_reason ? `<span class="pill xt" title="${esc(o.extra_reason)}">פתק נוסף</span>` : ''}</td><td>${o.collector_name ? esc(o.collector_name) : 'בעצמו'}</td><td><button class="got ${o.collected_at ? 'on' : ''}" data-got="${o.id}" data-on="${o.collected_at ? 1 : 0}">${o.collected_at ? '✓ נאסף ' + hm(o.collected_at) : 'סימון נאסף'}</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">עוד אין הזמנות היום</td></tr>';
   const n = +today().slice(8), mx = Math.max(1, ...Object.values(by)), sd = $('s-days');
   sd.classList.toggle('still', sd.dataset.drawn === '1'); sd.dataset.drawn = '1';
   sd.innerHTML = Array.from({ length: n }, (_, k) => {

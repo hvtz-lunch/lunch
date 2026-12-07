@@ -53,8 +53,9 @@
   <div class="ctop"><button class="out" data-switch hidden>החלפת ממשק</button><button class="out" data-out>התנתקות</button></div>
   <div><div class="mut" style="font-size:17px" id="hello"></div><h1 id="home-h">איפה אוכלים היום?</h1></div>
   <div class="today" id="today"></div>
+  <div class="xbox" id="xbox" hidden></div>
   <div id="order-area">
-    <div class="mut" style="font-weight:700;font-size:15px;margin-bottom:10px">בחר ספק</div>
+    <div class="mut" style="font-weight:700;font-size:15px;margin-bottom:10px" id="oa-h">בחר ספק</div>
     <div id="slist" style="display:flex;flex-direction:column;gap:10px"></div>
   </div>
   <button class="btn wide" id="b-tix" hidden style="border:2px dashed #9CC7AE;color:var(--gd)"></button>
@@ -100,6 +101,7 @@
       <div class="card pane"><h2>לפי ספק – היום</h2><div id="bars"></div></div>
       <div class="card pane"><h2>הזמנות אחרונות</h2><div class="scroll"><table><thead><tr><th>שעה</th><th>חניך</th><th>ספק</th></tr></thead><tbody id="recent"></tbody></table></div></div>
     </div>
+    <div class="card pane" style="margin-top:16px"><h2>פתקים נוספים היום</h2><p class="note" style="margin:-4px 0 10px">נותנים פתק נוסף מלשונית רשימת מורשים, בכפתור שליד השם</p><div class="scroll"><table><thead><tr><th>שם</th><th>סיבה</th><th>ניתן ע״י</th><th>סטטוס</th><th></th></tr></thead><tbody id="xlist"></tbody></table></div></div>
   </div>
   <div data-view="orders" hidden>
     <div class="head"><h1>כל ההזמנות</h1></div>
@@ -165,7 +167,7 @@
 <!-- חלון אישור הזמנה -->
 <div class="veil" id="cveil"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cv-t">
   <div style="display:flex;align-items:center;gap:12px"><span class="bdg" id="cv-b"></span><b id="cv-t" style="font-size:22px;line-height:1.2"></b></div>
-  <p class="mut" style="margin:0;font-size:16px">זו הארוחה שלך להיום. אחרי האישור לא ניתן לשנות.</p>
+  <p class="mut" style="margin:0;font-size:16px" id="cv-sub">זו הארוחה שלך להיום. אחרי האישור לא ניתן לשנות.</p>
   <label for="cv-col">מי יאסוף את הארוחה?</label><select id="cv-col"></select>
   <p class="note" style="margin:-4px 0 0">לא נמצא בסניף? בחר חבר שיאסוף בשבילך. הפתק יופיע גם אצלו וגם אצל הספק.</p>
   <button class="btn pri wide" id="cv-yes">אישור הזמנה</button>
@@ -178,6 +180,16 @@
   <p class="mut" style="margin:0;font-size:16px" id="gv-d"></p>
   <button class="btn pri wide" id="gv-yes">אישור – נאסף</button>
   <button class="btn wide" id="gv-no" style="font-weight:700">ביטול</button>
+</div></div>
+
+<!-- חלון פתק נוסף -->
+<div class="veil" id="xveil"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="xv-t">
+  <b id="xv-t" style="font-size:22px">פתק נוסף</b>
+  <p class="mut" style="margin:0;font-size:16px">הפתק תקף להיום בלבד. החניך יבחר ספק ויקבל פתק שמסומן "פתק נוסף".</p>
+  <label for="xv-r">סיבה</label><input id="xv-r" placeholder="למשל: אורח, פיצוי על יום שמירה">
+  <div class="chips" id="xv-c"><button type="button">אורח</button><button type="button">פיצוי</button><button type="button">שמירה כפולה</button></div>
+  <button class="btn pri wide" id="xv-yes" style="background:var(--kam);border-color:var(--kam)">מתן פתק נוסף</button>
+  <button class="btn wide" id="xv-no" style="font-weight:700">ביטול</button>
 </div></div>
 
 <div class="toast" id="toast" role="status"></div>
