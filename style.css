@@ -4,7 +4,7 @@
    PICTURE: the three entry doors, then each live interface itself
    COLOUR and TYPE: warm off-white ground, deep green brand, one tint per role; Assistant
    LAYOUT: role picker; cadet in a phone column; officer and supplier as wide consoles that stack on phones */
-:root{color-scheme:light;--bg:#F5F4EF;--card:#fff;--line:#E3E1D9;--soft:#EDEBE3;--ink:#1A1D1A;--mut:#5B615A;--g:#1F6B45;--gd:#16503A;--gl:#E6EFE8;--sup:#7A4E2D;--supl:#F3E9E1;--kam:#1F4E79;--kaml:#E4ECF5}
+:root{color-scheme:light;--bg:#EEF1EC;--card:#fff;--line:#DDE2DA;--soft:#E7EBE4;--ink:#1A1D1A;--mut:#5B615A;--g:#1F6B45;--gd:#16503A;--gl:#E6EFE8;--sup:#7A4E2D;--supl:#F3E9E1;--kam:#1F4E79;--kaml:#E4ECF5}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Assistant,system-ui,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
@@ -23,12 +23,6 @@ label{font-weight:700;font-size:15px;color:var(--mut)}
 .logo{width:72px;height:72px;border-radius:20px;background:var(--g);display:grid;place-items:center}
 
 #land{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:40px 16px}
-.doors{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;width:min(860px,100%)}
-.door{background:#fff;border:1px solid var(--line);border-radius:22px;padding:26px 22px;text-align:right;display:flex;flex-direction:column;gap:10px;min-height:190px;transition:transform .15s,box-shadow .15s}
-.door:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(0,0,0,.08)}
-.door i{width:52px;height:52px;border-radius:15px;display:grid;place-items:center}
-.door b{font-size:22px;font-weight:800}
-.door span{color:var(--mut)}
 
 .lwrap{min-height:100vh;display:grid;place-items:center;padding:24px 16px}
 .lbox{width:min(400px,100%);padding:30px 26px;display:flex;flex-direction:column;gap:12px}
@@ -137,3 +131,89 @@ textarea{width:100%;min-height:110px;border:1px solid var(--line);border-radius:
 .spin{width:28px;height:28px;border:3px solid var(--soft);border-top-color:var(--g);border-radius:50%;animation:sp 0.8s linear infinite;margin:40px auto}
 @keyframes sp{to{transform:rotate(360deg)}}
 .boot{min-height:100vh;display:grid;place-items:center}
+
+/* ===== v3: מסך בחירה ===== */
+.doors{display:flex;flex-direction:column;gap:12px}
+.door{display:flex;align-items:center;gap:16px;text-align:right;background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px 18px;min-height:84px;position:relative;overflow:hidden;transition:transform .15s}
+.door::after{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:5px;background:var(--c)}
+.door:active{transform:scale(.98)}
+.door i{width:52px;height:52px;border-radius:16px;background:var(--c);display:grid;place-items:center;flex:none}
+.door .dt{display:flex;flex-direction:column}
+.door b{font-size:20px;font-weight:800}.door .dt span{color:var(--mut);font-size:15px}
+
+/* ===== מסך הבית של החניך ===== */
+.today{display:flex;align-items:center;gap:18px;background:#fff;border:1px solid var(--line);border-radius:22px;padding:18px}
+.tdx{display:flex;flex-direction:column;gap:4px;align-items:flex-start;flex:1}
+.tdx b{font-size:21px;font-weight:800;line-height:1.2}.tdx span{color:var(--mut)}
+.tdx .btn{margin-top:8px;min-height:44px}
+.plate{width:84px;height:84px;flex:none}
+.plate svg{width:100%;height:100%;display:block}
+.plate .rim{fill:#F4F6F2;stroke:#C9D1C6;stroke-width:2}
+.plate .well{fill:#fff;stroke:#DDE2DA;stroke-width:2}
+.plate .ut{fill:none;stroke:#9AA597;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.plate.wait .rim{fill:#FFF5DE;stroke:#E8C778}.plate.wait .well{stroke:#F1D9A0}
+.plate .hand{fill:none;stroke:#A87410;stroke-width:3;stroke-linecap:round;transform-origin:32px 32px;animation:tick 4s steps(8) infinite}
+@keyframes tick{to{transform:rotate(360deg)}}
+.plate.ate .rim{fill:var(--gl);stroke:#8FC0A2}.plate.ate .well{fill:var(--g);stroke:var(--g)}
+.plate.ate .ck{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30;stroke-dashoffset:30;animation:draw .5s .15s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.month{padding:18px 18px 14px}
+.mhead{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+.mhead b{font-size:40px;font-weight:800;line-height:1;color:var(--g);font-variant-numeric:tabular-nums}
+.mhead span{font-weight:700;color:var(--mut)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.cal .wd{font-size:13px;color:var(--mut);font-weight:700}
+.cd{aspect-ratio:1;display:grid;place-items:center;border-radius:50%;font-size:14px;font-weight:700;color:#3E453E;font-variant-numeric:tabular-nums;animation:cin .35s both;animation-delay:calc(var(--i) * 12ms)}
+@keyframes cin{from{opacity:0;transform:scale(.6)}}
+.cd.wk{color:#A9B1A6;font-weight:400}.cd.fut{color:#B9C0B6;font-weight:400}
+.cd.ate{background:var(--g);color:#fff}
+.cd.ord{box-shadow:inset 0 0 0 2px var(--g);color:var(--gd)}
+.cd.now{outline:2px solid #E8C778;outline-offset:2px}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:13px;color:var(--mut)}
+.legend span{display:flex;align-items:center;gap:6px}
+.lg{width:12px;height:12px;border-radius:50%;display:inline-block}
+.lg.ate{background:var(--g)}.lg.ord{box-shadow:inset 0 0 0 2px var(--g)}
+
+/* ===== הפתק החי ===== */
+.ticket>*{position:relative}
+.ticket .guil{position:absolute;inset:0;opacity:.16;pointer-events:none;
+  background:repeating-linear-gradient(115deg,#fff 0 1px,transparent 1px 9px),repeating-linear-gradient(65deg,#fff 0 1px,transparent 1px 13px);
+  background-size:200% 200%;animation:guil 14s linear infinite}
+@keyframes guil{to{background-position:-120px 60px,90px -60px}}
+.ticket .tag{position:absolute}
+.ticket.done .guil{animation:none;opacity:.08}
+.liveclk{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.16);border-radius:999px;padding:4px 14px;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.liveclk .dot{background:#8EF0B4}
+.ticket.print{animation:print .9s cubic-bezier(.2,.8,.25,1) both}
+@keyframes print{from{clip-path:inset(0 0 100% 0);transform:translateY(-40px)}to{clip-path:inset(0 0 0 0);transform:none}}
+.ticket.stamped .stamp{animation:stamp .45s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes stamp{from{transform:rotate(-4deg) scale(2.6);opacity:0}to{transform:rotate(-4deg) scale(1);opacity:1}}
+.stamp{background:rgba(255,255,255,.12)}
+
+/* ===== לוחות בקרה ===== */
+.donutk{display:flex;align-items:center;gap:16px}
+.donut{width:78px;height:78px;flex:none;transform:rotate(-90deg)}
+.dtrack{fill:none;stroke:var(--soft);stroke-width:5}
+.dval{fill:none;stroke:var(--g);stroke-width:5;stroke-linecap:round;stroke-dasharray:0 100;transition:stroke-dasharray .8s cubic-bezier(.2,.8,.25,1)}
+.track i{transform-origin:right;animation:growx .7s cubic-bezier(.2,.8,.25,1) both}
+.still .track i,.still .vb i{animation:none}
+@keyframes growx{from{transform:scaleX(0)}}
+.vchart{display:flex;align-items:flex-end;gap:4px;height:180px;padding-top:18px}
+.vb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;min-width:0}
+.vb i{display:block;width:100%;max-width:22px;background:#D9C3B0;border-radius:5px 5px 2px 2px;transform-origin:bottom;animation:growy .7s cubic-bezier(.2,.8,.25,1) both}
+.vb.now i{background:var(--sup)}
+.vb em{font-style:normal;font-size:11px;font-weight:800;color:var(--sup);font-variant-numeric:tabular-nums}
+.vb small{font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
+@keyframes growy{from{transform:scaleY(0)}}
+.hero{background:linear-gradient(0deg,#fff,#fff) padding-box}
+
+/* ===== כניסה ===== */
+.stubs{position:relative;width:220px;height:150px;margin:0 auto}
+.stub{position:absolute;inset:0;border-radius:20px;background:var(--g);color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;overflow:hidden}
+.stub:nth-child(1){transform:rotate(-9deg) translate(-14px,10px);background:#2E7D5B;opacity:.55}
+.stub:nth-child(2){transform:rotate(5deg) translate(12px,4px);background:#24704D;opacity:.8}
+.stub:nth-child(3){animation:sway 5s ease-in-out infinite}
+.stub b{font-size:26px;font-weight:800}.stub span{font-size:14px;opacity:.85}
+.stub::before,.stub::after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:var(--bg);top:calc(50% - 12px)}
+.stub::before{right:-12px}.stub::after{left:-12px}
+@keyframes sway{50%{transform:rotate(-2deg) translateY(-4px)}}
