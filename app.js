@@ -39,27 +39,50 @@ function show(id) {
   window.scrollTo(0, 0);
 }
 document.addEventListener('click', e => {
-  const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); show(g.dataset.go); return; }
+  const w = e.target.closest('[data-switch]'); if (w) { e.preventDefault(); stopLive(); showPick(); return; }
   const o = e.target.closest('[data-out]'); if (o) { e.preventDefault(); signOut(); }
 });
-async function signOut() { stopLive(); me = null; await sb.auth.signOut(); show('land'); }
+async function signOut() { stopLive(); me = null; await sb.auth.signOut(); show('cadet-login'); }
 
 async function route() {
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) { show('land'); return; }
+  if (!session) { show('cadet-login'); return; }
   try {
     me = await rpc('whoami');
-  } catch (e) { toast(errText(e)); show('land'); return; }
+  } catch (e) { toast(errText(e)); show('cadet-login'); return; }
   if (!suppliers.length) {
     const { data } = await sb.from('suppliers').select('id,name,active').order('id');
     suppliers = data || [];
   }
-  const provider = session.user?.app_metadata?.provider;
-  if (me.kind === 'admin') { show('kam'); startLive(); kgo('today'); }
-  else if (me.kind === 'supplier') { $('sname').textContent = me.name; show('supv'); startLive(); renderS(); }
-  else if (me.kind === 'cadet') { startLive(); cadetHome(); }
-  else if (provider === 'google') { $('den-mail').textContent = me.email || session.user.email; show('cadet-denied'); }
-  else { await sb.auth.signOut(); show('land'); toast('לחשבון הזה אין הרשאה'); }
+  if (me.kind !== 'person') { $('den-mail').textContent = me.email || session.user.email; show('cadet-denied'); return; }
+  const doors = myDoors();
+  document.querySelectorAll('[data-switch]').forEach(b => b.hidden = doors.length < 2);
+  if (!doors.length) { $('den-mail').textContent = session.user.email; show('cadet-denied'); return; }
+  const last = sessionStorage.getItem('door');
+  const d = doors.find(x => x.k === last) || (doors.length === 1 ? doors[0] : null);
+  if (d) enter(d.k); else showPick();
+}
+
+/* ---------- בחירת ממשק ---------- */
+function myDoors() {
+  const d = [];
+  if (me.can_order) d.push({ k: 'cadet', t: 'הזמנת ארוחה', s: 'הזמנה והצגת פתק בקופה' });
+  if (me.is_admin) d.push({ k: 'admin', t: 'ממשק קמ״ט', s: 'בקרה, הרשאות וסיכום לספקים' });
+  if (me.supplier_id) d.push({ k: 'supplier', t: 'ממשק ספק – ' + (me.supplier_name || ''), s: 'ניטור ההזמנות אצל הספק' });
+  return d;
+}
+function showPick() {
+  sessionStorage.removeItem('door');
+  $('pick-hello').textContent = 'שלום ' + (me.name || '').split(/\s+/)[0];
+  $('pick-list').innerHTML = myDoors().map(d => `<button class="door" data-door="${d.k}"><b>${esc(d.t)}</b><span>${esc(d.s)}</span></button>`).join('');
+  show('pick');
+}
+$('pick-list').onclick = e => { const b = e.target.closest('[data-door]'); if (b) enter(b.dataset.door); };
+function enter(k) {
+  sessionStorage.setItem('door', k);
+  if (k === 'admin') { show('kam'); startLive(); kgo('today'); }
+  else if (k === 'supplier') { $('sname').textContent = me.supplier_name || ''; show('supv'); startLive(); renderS(); }
+  else { startLive(); cadetHome(); }
 }
 
 /* ---------- עדכונים בזמן אמת ---------- */
@@ -179,20 +202,6 @@ $('gv-yes').onclick = async () => {
 };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCv(); closeG(); } });
 
-/* ================= כניסת קמ"ט / ספק ================= */
-const toEmail = u => (u = u.trim().toLowerCase(), u.includes('@') ? u : u + '@' + C.LOGIN_DOMAIN);
-async function pwLogin(email, password, errId, want) {
-  showErr(errId, '');
-  const { error } = await sb.auth.signInWithPassword({ email, password });
-  if (error) { showErr(errId, errText(error)); return; }
-  me = await rpc('whoami');
-  if (me.kind !== want) { await sb.auth.signOut(); showErr(errId, 'לחשבון הזה אין הרשאה לממשק הזה'); return; }
-  route();
-}
-$('kf').addEventListener('submit', e => { e.preventDefault(); pwLogin(toEmail($('ku').value), $('kp').value, 'kf-err', 'admin'); });
-$('spick').innerHTML = C.SUPPLIERS.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
-$('sf').addEventListener('submit', e => { e.preventDefault(); pwLogin(`s${$('spick').value}@${C.LOGIN_DOMAIN}`, $('spw').value, 'sf-err', 'supplier'); });
-
 /* ================= קמ"ט ================= */
 let kview = 'today';
 const supName = id => (suppliers.find(s => s.id === id) || {}).name || '';
@@ -201,7 +210,7 @@ async function renderToday() {
   try {
     const [month, ppl] = await Promise.all([
       rpc('orders_report', { p_from: monthStart(), p_to: today() }),
-      sb.from('people').select('id', { count: 'exact', head: true }).eq('active', true)
+      sb.from('people').select('id', { count: 'exact', head: true }).eq('active', true).in('role', ['חניך', 'סגל'])
     ]);
     const t = month.filter(o => o.meal_day === today()), total = ppl.count || 0;
     $('k-ate').textContent = t.length; $('k-of').textContent = total ? '/ ' + total : '';
@@ -259,11 +268,23 @@ async function renderUsers(refetch = true) {
   }
   const q = $('uq').value.trim().toLowerCase();
   const r = people.filter(u => !q || u.full_name.toLowerCase().includes(q) || u.email.includes(q));
-  $('ucount').textContent = people.length + ' מורשים · ' + people.filter(u => u.role === 'סגל').length + ' מהם סגל';
-  $('ulist').innerHTML = r.map(u => `<tr><td>${esc(u.full_name)}</td><td dir="ltr" style="text-align:right">${esc(u.email)}</td><td>${esc(u.role)}</td><td class="num">${counts[u.id] || 0}</td><td><button class="rm" data-rm="${u.id}">הסרה</button></td></tr>`).join('') ||
-    `<tr><td colspan="5" class="empty">${people.length ? 'לא נמצאו מורשים' : 'הרשימה ריקה. אפשר להוסיף אנשים או לייבא מאקסל'}</td></tr>`;
+  $('ucount').textContent = people.length + ' מורשים · ' + people.filter(u => u.role === 'סגל').length + ' סגל · ' +
+    people.filter(u => u.is_admin).length + ' קמ״ט · ' + people.filter(u => u.supplier_id).length + ' ספקים';
+  const self = u => u.id === me.person_id;
+  const roleSel = u => `<select data-f="role" data-u="${u.id}" aria-label="תפקיד">${['חניך', 'סגל', 'אחר'].map(o => `<option ${o === u.role ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  const supSel = u => `<select data-f="supplier_id" data-u="${u.id}" aria-label="ספק"><option value="">—</option>${suppliers.map(x => `<option value="${x.id}" ${x.id === u.supplier_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
+  $('ulist').innerHTML = r.map(u => `<tr><td>${esc(u.full_name)}</td><td dir="ltr" style="text-align:right">${esc(u.email)}</td><td>${roleSel(u)}</td><td><input type="checkbox" data-f="is_admin" data-u="${u.id}" ${u.is_admin ? 'checked' : ''} ${self(u) ? 'disabled title="אי אפשר להסיר את עצמך"' : ''} aria-label="קמ״ט"></td><td>${supSel(u)}</td><td class="num">${counts[u.id] || 0}</td><td>${self(u) ? '' : `<button class="rm" data-rm="${u.id}">הסרה</button>`}</td></tr>`).join('') ||
+    `<tr><td colspan="7" class="empty">${people.length ? 'לא נמצאו מורשים' : 'הרשימה ריקה. אפשר להוסיף אנשים או לייבא מאקסל'}</td></tr>`;
 }
 $('uq').addEventListener('input', () => renderUsers(false));
+$('ulist').addEventListener('change', async e => {
+  const el = e.target.closest('[data-f]'); if (!el) return;
+  const u = people.find(x => x.id === +el.dataset.u), f = el.dataset.f;
+  const v = f === 'is_admin' ? el.checked : f === 'supplier_id' ? (el.value ? +el.value : null) : el.value;
+  const { error } = await sb.from('people').update({ [f]: v }).eq('id', u.id);
+  if (error) { toast(errText(error)); renderUsers(); return; }
+  u[f] = v; toast('ההרשאות של ' + u.full_name + ' עודכנו'); renderUsers(false);
+});
 $('ulist').onclick = async e => {
   const b = e.target.closest('[data-rm]'); if (!b) return;
   const u = people.find(x => x.id === +b.dataset.rm);
@@ -271,7 +292,7 @@ $('ulist').onclick = async e => {
   if (error) { toast(errText(error)); return; }
   toast(u.full_name + ' הוסר – לא יוכל להתחבר'); renderUsers();
 };
-const normRole = r => (r || '').trim() === 'סגל' ? 'סגל' : 'חניך';
+const normRole = r => { r = (r || '').trim(); return r === 'סגל' || r === 'אחר' ? r : 'חניך'; };
 async function upsertPeople(rows) {
   const clean = rows.map(r => ({ full_name: r.full_name.trim(), email: r.email.trim().toLowerCase(), role: normRole(r.role), active: true }))
     .filter(r => r.full_name && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email));
