@@ -16,7 +16,19 @@ const hm = ts => new Date(ts).toLocaleTimeString('he-IL', { hour: '2-digit', min
 const dmy = s => { const [y, m, d] = s.split('-'); return +d + '.' + +m + '.' + y; };
 const HE = ['יום א׳', 'יום ב׳', 'יום ג׳', 'יום ד׳', 'יום ה׳', 'יום ו׳', 'שבת'];
 const dow = s => HE[new Date(s + 'T12:00:00').getDay()];
-const COLORS = ['#2E7D5B', '#1F4E79', '#3B6EA5', '#B4532A', '#7A4E2D', '#5B615A'];
+// תפקידים: ערך הבחירה מקודד תפקיד + ספק ('ספק:3')
+const ROLE_INFO = {
+  'חניך': 'רואה רק את ממשק הזמנת הארוחה: מזמין ארוחה אחת ביום ומציג פתק בקופה.',
+  'ספק': 'רואה רק את ממשק הספק של הספק שנבחר: ההזמנות אצלו בזמן אמת וסימון איסוף.',
+  'מנהל': 'רואה את כל הממשקים: הזמנת ארוחה, ממשק קמ״ט (הרשאות, ביטולים, פתקים נוספים, סיכומים) וממשק הספקים.'
+};
+const roleVal = u => u.role === 'ספק' ? 'ספק:' + u.supplier_id : u.role;
+const roleOpts = sel => `<option value="חניך" ${sel === 'חניך' ? 'selected' : ''}>חניך</option><option value="מנהל" ${sel === 'מנהל' ? 'selected' : ''}>מנהל</option>` +
+  suppliers.map(x => `<option value="ספק:${x.id}" ${sel === 'ספק:' + x.id ? 'selected' : ''}>ספק – ${esc(x.name)}</option>`).join('');
+const parseRole = v => v.startsWith('ספק:') ? { role: 'ספק', supplier_id: +v.slice(4) } : { role: v === 'מנהל' ? 'מנהל' : 'חניך', supplier_id: null };
+const SUP_ORDER = [2, 3, 4, 5, 6, 7, 1];
+const supSorted = () => [...suppliers].sort((a, b) => (b.active - a.active) || (SUP_ORDER.indexOf(a.id) - SUP_ORDER.indexOf(b.id)));
+const COLORS = ['#2E7D5B', '#1F4E79', '#3B6EA5', '#B4532A', '#7A4E2D', '#5B615A', '#8A5A9E'];
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2200); }
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function countUp(el, to) {
@@ -82,7 +94,7 @@ function myDoors() {
   const d = [];
   if (me.can_order) d.push({ k: 'cadet', t: 'הזמנת ארוחה', s: 'הזמנה והצגת פתק בקופה', c: 'var(--g)', ic: '<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M8 7c0-1.5 1-2 1-3.5M12 7c0-1.5 1-2 1-3.5M16 7c0-1.5 1-2 1-3.5"/>' });
   if (me.is_admin) d.push({ k: 'admin', t: 'ממשק קמ״ט', s: 'בקרה, הרשאות וסיכום לספקים', c: 'var(--kam)', ic: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' });
-  if (me.supplier_id) d.push({ k: 'supplier', t: 'ממשק ספק – ' + (me.supplier_name || ''), s: 'ניטור ההזמנות אצל הספק', c: 'var(--sup)', ic: '<path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/>' });
+  if (me.supplier_id || me.is_admin) d.push({ k: 'supplier', t: me.is_admin ? 'ממשק ספקים' : 'ממשק ספק – ' + (me.supplier_name || ''), s: me.is_admin ? 'צפייה בכל ספק כפי שהספק רואה' : 'ניטור ההזמנות אצל הספק', c: 'var(--sup)', ic: '<path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/>' });
   return d;
 }
 function showPick() {
@@ -95,7 +107,11 @@ $('pick-list').onclick = e => { const b = e.target.closest('[data-door]'); if (b
 function enter(k) {
   sessionStorage.setItem('door', k);
   if (k === 'admin') { show('kam'); startLive(); kgo('today'); }
-  else if (k === 'supplier') { $('sname').textContent = me.supplier_name || ''; show('supv'); startLive(); renderS(); }
+  else if (k === 'supplier') {
+    $('s-pick').hidden = !me.is_admin; $('sname').hidden = me.is_admin;
+    if (me.is_admin && !$('s-pick').options.length) $('s-pick').innerHTML = supSorted().map(x => `<option value="${x.id}">${esc(x.name)}${x.active ? '' : ' (סגור)'}</option>`).join('');
+    $('sname').textContent = me.supplier_name || ''; show('supv'); startLive(); renderS();
+  }
   else { startLive(); cadetHome(); }
 }
 
@@ -127,7 +143,7 @@ $('b-google').onclick = async () => {
   if (error) showErr('cl-err', errText(error));
 };
 
-let tickets = [], collectorOpts = null, monthRows = [], printNext = false, stampId = null, extras = [], extraMode = false;
+let tickets = [], collectorOpts = null, monthRows = [], printNext = false, stampId = null, extras = [], extraMode = false, cancelled = [];
 const PLATE = inner => `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" class="rim"/><circle cx="32" cy="32" r="20" class="well"/>${inner}</svg>`;
 function todayHTML(o) {
   if (!o) return `<div class="plate none">${PLATE('<path d="M24 26v6a3 3 0 0 0 6 0v-6M27 32v8M38 26c-2 0-3 3-3 6s1 3 3 3v5" class="ut"/>')}</div>
@@ -152,7 +168,7 @@ function renderCal() {
   $('m-label').textContent = monthRows.length === 1 ? 'ארוחה החודש' : 'ארוחות החודש';
 }
 async function cadetHome() {
-  try { [tickets, monthRows, extras] = await Promise.all([rpc('my_tickets'), rpc('my_month', { p_from: monthStart() }), me.can_order ? rpc('my_extras') : []]); }
+  try { [tickets, monthRows, extras, cancelled] = await Promise.all([rpc('my_tickets'), rpc('my_month', { p_from: monthStart() }), me.can_order ? rpc('my_extras') : [], rpc('my_cancelled_today')]); }
   catch (e) { toast(errText(e)); return; }
   const mine = tickets.find(t => t.mine && !t.extra_reason);
   if (!extras.length) extraMode = false;
@@ -161,12 +177,14 @@ async function cadetHome() {
   $('home-h').textContent = !mine ? 'איפה אוכלים היום?' : mine.collected_at ? 'בתיאבון!' : 'הארוחה שלך מחכה';
   const td = $('today'), st = !mine ? 'none' : mine.collected_at ? 'ate' : 'wait';
   if (td.dataset.st !== st) { td.dataset.st = st; td.innerHTML = todayHTML(mine); }
+  $('cxnote').hidden = !!mine || !cancelled.length;
+  if (cancelled.length) $('cxnote').innerHTML = `<b>ההזמנה שלך מ${esc(cancelled[0].supplier)} בוטלה ע״י הקמ״ט</b>${cancelled[0].cancel_reason ? '<span>' + esc(cancelled[0].cancel_reason) + '</span>' : ''}<span>אפשר להזמין שוב</span>`;
   $('xbox').hidden = !extras.length || extraMode;
   $('xbox').innerHTML = extras.length ? `<span class="xic" dir="ltr" aria-hidden="true">+1</span><div class="tdx"><b>קיבלת ${extras.length > 1 ? extras.length + ' פתקים נוספים' : 'פתק נוסף'} מהקמ״ט</b><span>${esc(extras[0].reason)}</span><button class="btn pri" data-extra>הזמנה עם הפתק הנוסף</button></div>` : '';
   $('order-area').hidden = !!mine && !extraMode;
   $('oa-h').innerHTML = extraMode ? 'בחר ספק לפתק הנוסף · <button class="lnk" data-noextra>ביטול</button>' : 'בחר ספק';
-  if (!mine || extraMode) $('slist').innerHTML = suppliers.filter(s => s.active).map(s =>
-    `<button class="sup" data-i="${s.id}"><span class="bdg" style="background:${COLORS[(s.id - 1) % COLORS.length]}">${esc(s.name[0])}</span><b>${esc(s.name)}</b><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B615A" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>`).join('');
+  if (!mine || extraMode) $('slist').innerHTML = supSorted().map(s =>
+    `<button class="sup ${s.active ? '' : 'closed'}" data-i="${s.id}" ${s.active ? '' : 'aria-disabled="true"'}><span class="bdg" style="background:${COLORS[(s.id - 1) % COLORS.length]}">${esc(s.name[0])}</span><b>${esc(s.name)}</b>${s.active ? '' : '<span class="soon">סגור כרגע</span>'}<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B615A" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>`).join('');
   const p = tickets.filter(t => !t.mine || t.extra_reason).length;
   $('b-tix').hidden = !p;
   $('b-tix').textContent = p > 1 ? 'עוד ' + p + ' פתקים להצגה בקופה' : 'עוד פתק אחד להצגה בקופה';
@@ -182,6 +200,7 @@ $('b-back-sel').onclick = () => { $('today').dataset.st = ''; cadetHome(); };
 let pend = null;
 $('slist').onclick = async e => {
   const b = e.target.closest('.sup'); if (!b) return;
+  if (b.classList.contains('closed')) { toast('הספק הזה עוד לא פתוח להזמנות'); return; }
   const s = suppliers.find(x => x.id === +b.dataset.i); pend = s.id;
   $('cv-t').textContent = (extraMode ? 'פתק נוסף מ' : 'להזמין מ') + s.name + '?';
   $('cv-sub').textContent = extraMode ? 'זה הפתק הנוסף שקיבלת מהקמ״ט. אחרי האישור לא ניתן לשנות.' : 'זו הארוחה שלך להיום. אחרי האישור לא ניתן לשנות.';
@@ -254,7 +273,7 @@ $('gv-yes').onclick = async () => {
   try { const id = gpend.id; await rpc('mark_collected', { p_order: id, p_collected: true }); closeG(); stampId = id; renderTix(); }
   catch (e) { toast(errText(e)); }
 };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCv(); closeG(); closeX(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCv(); closeG(); closeX(); closeO(); } });
 
 /* ================= קמ"ט ================= */
 let kview = 'today';
@@ -264,7 +283,7 @@ async function renderToday() {
   try {
     const [month, ppl] = await Promise.all([
       rpc('orders_report', { p_from: monthStart(), p_to: today() }),
-      sb.from('people').select('id', { count: 'exact', head: true }).eq('active', true).in('role', ['חניך', 'סגל'])
+      sb.from('people').select('id', { count: 'exact', head: true }).eq('active', true).in('role', ['חניך', 'מנהל'])
     ]);
     const t = month.filter(o => o.meal_day === today()), total = ppl.count || 0;
     countUp($('k-ate'), t.length); $('k-of').textContent = total ? 'מתוך ' + total : '';
@@ -284,12 +303,32 @@ const supOpts = all => (all ? '<option value="">כל הספקים</option>' : ''
 let ordersCache = [];
 async function renderOrders(refetch = true) {
   const d = $('fd').value || today();
-  if (refetch) { try { ordersCache = await rpc('orders_report', { p_from: d, p_to: d }); } catch (e) { toast(errText(e)); return; } }
+  if (refetch) { try { ordersCache = await rpc('orders_report', { p_from: d, p_to: d, p_cancelled: true }); } catch (e) { toast(errText(e)); return; } }
   const q = $('q').value.trim(), s = $('fs').value;
   const r = ordersCache.filter(o => (s === '' || o.supplier_id == s) && (!q || (o.eater_name + ' ' + (o.collector_name || '')).includes(q)));
-  $('ocount').textContent = r.length + ' הזמנות';
-  $('olist').innerHTML = r.map(o => `<tr><td>${dmy(o.meal_day)}</td><td>${hm(o.created_at)}</td><td>${esc(o.eater_name)} ${o.extra_reason ? `<span class="pill xt" title="${esc(o.extra_reason)}">פתק נוסף</span>` : ''}${o.collector_name ? `<span class="by">נאסף ע״י ${esc(o.collector_name)}</span>` : ''}</td><td>${esc(o.supplier)}</td><td>${o.collected_at ? '<span class="pill ok">נאסף ' + hm(o.collected_at) + '</span>' : '<span class="pill wait">טרם נאסף</span>'}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">אין הזמנות בתאריך הזה</td></tr>';
+  const nc = r.filter(o => o.cancelled_at).length;
+  $('ocount').textContent = (r.length - nc) + ' הזמנות' + (nc ? ' · ' + nc + ' בוטלו' : '');
+  const st = o => o.cancelled_at ? `<span class="pill cx" title="${esc(o.cancel_reason || '')}">בוטל ${hm(o.cancelled_at)}</span><span class="by">${esc(o.cancelled_by ? 'ע״י ' + o.cancelled_by : '')}${o.cancel_reason ? ' · ' + esc(o.cancel_reason) : ''}</span>`
+    : o.collected_at ? '<span class="pill ok">נאסף ' + hm(o.collected_at) + '</span>' : '<span class="pill wait">טרם נאסף</span>';
+  $('olist').innerHTML = r.map(o => `<tr class="${o.cancelled_at ? 'cxrow' : ''}"><td>${dmy(o.meal_day)}</td><td>${hm(o.created_at)}</td><td>${esc(o.eater_name)} ${o.extra_reason ? `<span class="pill xt" title="${esc(o.extra_reason)}">פתק נוסף</span>` : ''}${o.collector_name ? `<span class="by">נאסף ע״י ${esc(o.collector_name)}</span>` : ''}</td><td>${esc(o.supplier)}</td><td>${st(o)}</td><td>${!o.cancelled_at && !o.collected_at ? `<button class="rm" data-cx="${o.id}">ביטול הזמנה</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">אין הזמנות בתאריך הזה</td></tr>';
 }
+let cxOrder = null;
+const closeO = () => { $('oveil').classList.remove('on'); cxOrder = null; };
+$('ov-no').onclick = closeO;
+$('oveil').onclick = e => { if (e.target.id === 'oveil') closeO(); };
+$('ov-c').onclick = e => { const b = e.target.closest('button'); if (b) { $('ov-r').value = b.textContent; $('ov-r').focus(); } };
+$('olist').onclick = e => {
+  const b = e.target.closest('[data-cx]'); if (!b) return;
+  cxOrder = ordersCache.find(o => o.id === +b.dataset.cx); if (!cxOrder) return;
+  $('ov-t').textContent = 'לבטל את ההזמנה של ' + cxOrder.eater_name + '?';
+  $('ov-d').textContent = cxOrder.supplier + ' · ' + dmy(cxOrder.meal_day) + ' · ' + hm(cxOrder.created_at) + '. הפתק ייעלם אצל החניך ואצל הספק, וההזמנה לא תיספר. החניך יוכל להזמין שוב.';
+  $('ov-r').value = ''; $('oveil').classList.add('on');
+};
+$('ov-yes').onclick = async () => {
+  if (!cxOrder) return; const btn = $('ov-yes'); btn.disabled = true;
+  try { await rpc('cancel_order', { p_order: cxOrder.id, p_reason: $('ov-r').value }); toast('ההזמנה של ' + cxOrder.eater_name + ' בוטלה'); closeO(); renderOrders(true); }
+  catch (e) { toast(errText(e)); } finally { btn.disabled = false; }
+};
 $('q').addEventListener('input', () => renderOrders(false));
 $('fs').addEventListener('input', () => renderOrders(false));
 $('fd').addEventListener('input', () => renderOrders(true));
@@ -326,22 +365,23 @@ async function renderUsers(refetch = true) {
   }
   const q = $('uq').value.trim().toLowerCase();
   const r = people.filter(u => !q || u.full_name.toLowerCase().includes(q) || u.email.includes(q));
-  $('ucount').textContent = people.length + ' מורשים · ' + people.filter(u => u.role === 'סגל').length + ' סגל · ' +
-    people.filter(u => u.is_admin).length + ' קמ״ט · ' + people.filter(u => u.supplier_id).length + ' ספקים';
+  const n = k => people.filter(u => u.role === k).length;
+  $('ucount').textContent = people.length + ' מורשים · ' + n('חניך') + ' חניכים · ' + n('ספק') + ' ספקים · ' + n('מנהל') + ' מנהלים';
   const self = u => u.id === me.person_id;
-  const roleSel = u => `<select data-f="role" data-u="${u.id}" aria-label="תפקיד">${['חניך', 'סגל', 'אחר'].map(o => `<option ${o === u.role ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
-  const supSel = u => `<select data-f="supplier_id" data-u="${u.id}" aria-label="ספק"><option value="">—</option>${suppliers.map(x => `<option value="${x.id}" ${x.id === u.supplier_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
-  $('ulist').innerHTML = r.map(u => `<tr><td>${esc(u.full_name)}</td><td dir="ltr" style="text-align:right">${esc(u.email)}</td><td>${roleSel(u)}</td><td><input type="checkbox" data-f="is_admin" data-u="${u.id}" ${u.is_admin ? 'checked' : ''} ${self(u) ? 'disabled title="אי אפשר להסיר את עצמך"' : ''} aria-label="קמ״ט"></td><td>${supSel(u)}</td><td class="num">${counts[u.id] || 0}</td><td style="display:flex;gap:4px;justify-content:flex-end">${u.role !== 'אחר' ? `<button class="got" data-xg="${u.id}">פתק נוסף</button>` : ''}${self(u) ? '' : `<button class="rm" data-rm="${u.id}">הסרה</button>`}</td></tr>`).join('') ||
-    `<tr><td colspan="7" class="empty">${people.length ? 'לא נמצאו מורשים' : 'הרשימה ריקה. אפשר להוסיף אנשים או לייבא מאקסל'}</td></tr>`;
+  const roleCell = u => self(u) ? `<span class="pill rl">${esc(u.role)}</span><span class="by">אי אפשר לשנות לעצמך</span>`
+    : `<select data-role="${u.id}" aria-label="תפקיד של ${esc(u.full_name)}">${roleOpts(roleVal(u))}</select>`;
+  $('ulist').innerHTML = r.map(u => `<tr><td>${esc(u.full_name)}</td><td dir="ltr" style="text-align:right">${esc(u.email)}</td><td>${roleCell(u)}</td><td class="num">${u.role === 'ספק' ? '–' : counts[u.id] || 0}</td><td style="display:flex;gap:4px;justify-content:flex-end">${u.role !== 'ספק' ? `<button class="got" data-xg="${u.id}">פתק נוסף</button>` : ''}${self(u) ? '' : `<button class="rm" data-rm="${u.id}">הסרה</button>`}</td></tr>`).join('') ||
+    `<tr><td colspan="5" class="empty">${people.length ? 'לא נמצאו מורשים' : 'הרשימה ריקה. אפשר להוסיף אנשים או לייבא מאקסל'}</td></tr>`;
 }
 $('uq').addEventListener('input', () => renderUsers(false));
+function arHint() { const v = parseRole($('ar').value); $('ar-hint').textContent = ROLE_INFO[v.role]; }
+$('ar').addEventListener('change', arHint);
 $('ulist').addEventListener('change', async e => {
-  const el = e.target.closest('[data-f]'); if (!el) return;
-  const u = people.find(x => x.id === +el.dataset.u), f = el.dataset.f;
-  const v = f === 'is_admin' ? el.checked : f === 'supplier_id' ? (el.value ? +el.value : null) : el.value;
-  const { error } = await sb.from('people').update({ [f]: v }).eq('id', u.id);
+  const el = e.target.closest('[data-role]'); if (!el) return;
+  const u = people.find(x => x.id === +el.dataset.role), v = parseRole(el.value);
+  const { error } = await sb.from('people').update(v).eq('id', u.id);
   if (error) { toast(errText(error)); renderUsers(); return; }
-  u[f] = v; toast('ההרשאות של ' + u.full_name + ' עודכנו'); renderUsers(false);
+  Object.assign(u, v); toast(u.full_name + ' הוגדר כ' + (v.role === 'ספק' ? 'ספק – ' + supName(v.supplier_id) : v.role)); renderUsers(false);
 });
 let xgPerson = null;
 const closeX = () => { $('xveil').classList.remove('on'); xgPerson = null; };
@@ -370,9 +410,9 @@ $('ulist').onclick = async e => {
   if (error) { toast(errText(error)); return; }
   toast(u.full_name + ' הוסר – לא יוכל להתחבר'); renderUsers();
 };
-const normRole = r => { r = (r || '').trim(); return r === 'סגל' || r === 'אחר' ? r : 'חניך'; };
+const normRole = r => { r = (r || '').trim(); return r.startsWith('ספק:') ? r : r === 'מנהל' ? 'מנהל' : 'חניך'; };
 async function upsertPeople(rows) {
-  const clean = rows.map(r => ({ full_name: r.full_name.trim(), email: r.email.trim().toLowerCase(), role: normRole(r.role), active: true }))
+  const clean = rows.map(r => ({ full_name: r.full_name.trim(), email: r.email.trim().toLowerCase(), ...parseRole(normRole(r.role)), active: true }))
     .filter(r => r.full_name && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email));
   if (!clean.length) { toast('לא נמצאו שורות תקינות'); return 0; }
   const { error } = await sb.from('people').upsert(clean, { onConflict: 'email' });
@@ -396,7 +436,7 @@ function kgo(v) {
   kview = v;
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v));
   document.querySelectorAll('[data-view]').forEach(s => s.hidden = s.dataset.view !== v);
-  if (!$('fs').options.length) { $('fs').innerHTML = supOpts(true); $('ss').innerHTML = supOpts(false); }
+  if (!$('fs').options.length) { $('fs').innerHTML = supOpts(true); $('ss').innerHTML = supOpts(false); $('ar').innerHTML = roleOpts('חניך'); arHint(); }
   if (!$('fd').value) $('fd').value = today();
   if (!$('sfrom').value) { $('sfrom').value = monthStart(); $('sto').value = today(); }
   KR[v]();
@@ -407,7 +447,7 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => kgo(b.dataset.v
 async function renderS() {
   $('sdlabel').textContent = dow(today()) + ' · ' + dmy(today());
   let mine;
-  try { mine = await rpc('orders_report', { p_from: monthStart(), p_to: today(), p_supplier: me.supplier_id }); } catch (e) { toast(errText(e)); return; }
+  try { mine = await rpc('orders_report', { p_from: monthStart(), p_to: today(), p_supplier: me.is_admin ? +$('s-pick').value : me.supplier_id }); } catch (e) { toast(errText(e)); return; }
   const t = mine.filter(o => o.meal_day === today()).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
   const by = {}; mine.forEach(o => by[o.meal_day] = (by[o.meal_day] || 0) + 1);
   countUp($('s-today'), t.length); countUp($('s-month'), mine.length);
@@ -420,6 +460,7 @@ async function renderS() {
     return `<div class="vb ${iso === today() ? 'now' : ''}" title="${dow(iso)} ${dmy(iso)}: ${v} ארוחות"><em>${v || ''}</em><i style="height:${Math.max(v ? 6 : 2, v / mx * 100)}%"></i><small>${k + 1}</small></div>`;
   }).join('');
 }
+$('s-pick').addEventListener('change', () => { $('s-days').dataset.drawn = ''; renderS(); });
 $('s-list').onclick = async e => {
   const b = e.target.closest('[data-got]'); if (!b) return;
   try { await rpc('mark_collected', { p_order: +b.dataset.got, p_collected: b.dataset.on !== '1' }); renderS(); }

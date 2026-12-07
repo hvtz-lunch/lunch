@@ -53,6 +53,7 @@
   <div class="ctop"><button class="out" data-switch hidden>החלפת ממשק</button><button class="out" data-out>התנתקות</button></div>
   <div><div class="mut" style="font-size:17px" id="hello"></div><h1 id="home-h">איפה אוכלים היום?</h1></div>
   <div class="today" id="today"></div>
+  <div class="cxnote" id="cxnote" hidden role="status"></div>
   <div class="xbox" id="xbox" hidden></div>
   <div id="order-area">
     <div class="mut" style="font-weight:700;font-size:15px;margin-bottom:10px" id="oa-h">בחר ספק</div>
@@ -108,7 +109,7 @@
     <div class="card pane" style="margin-top:14px">
       <div class="tools"><input type="search" id="q" placeholder="חיפוש לפי שם" aria-label="חיפוש לפי שם"><select id="fs" aria-label="ספק"></select><input type="date" id="fd" aria-label="תאריך"></div>
       <div class="mut" id="ocount" style="margin-bottom:6px"></div>
-      <div class="scroll"><table><thead><tr><th>תאריך</th><th>שעה</th><th>חניך</th><th>ספק</th><th>סטטוס</th></tr></thead><tbody id="olist"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>תאריך</th><th>שעה</th><th>חניך</th><th>ספק</th><th>סטטוס</th><th></th></tr></thead><tbody id="olist"></tbody></table></div>
     </div>
   </div>
   <div data-view="summary" hidden>
@@ -125,17 +126,23 @@
     </div>
   </div>
   <div data-view="users" hidden>
-    <div class="head"><div><h1>רשימת מורשים</h1><div class="mut">רק מי שברשימה יכול להתחבר. כאן קובעים לכל אחד אם הוא מזמין, קמ״ט או ספק</div></div><button class="btn" id="imp-t">ייבוא רשימה מאקסל</button></div>
+    <div class="head"><div><h1>רשימת מורשים</h1><div class="mut">רק מי שברשימה יכול להתחבר. התפקיד קובע אילו ממשקים הוא רואה</div></div><button class="btn" id="imp-t">ייבוא רשימה מאקסל</button></div>
+    <div class="roles" aria-label="מה כל תפקיד נותן">
+      <div class="rcard" style="--c:var(--g)"><b>חניך</b><span>רואה רק את ממשק הזמנת הארוחה: מזמין ארוחה אחת ביום ומציג פתק בקופה.</span></div>
+      <div class="rcard" style="--c:var(--sup)"><b>ספק</b><span>רואה רק את ממשק הספק של הספק שנבחר לו: ההזמנות אצלו בזמן אמת וסימון איסוף.</span></div>
+      <div class="rcard" style="--c:var(--kam)"><b>מנהל</b><span>רואה את כל הממשקים: הזמנת ארוחה, ממשק קמ״ט (הרשאות, ביטולים, פתקים נוספים, סיכומים) וכל ממשקי הספקים.</span></div>
+    </div>
     <div class="card pane" id="imp" hidden style="margin-top:14px">
-      <h2>ייבוא רשימה</h2><p class="mut" style="margin:0 0 8px">מדביקים שורות מאקסל: שם מלא, מייל, תפקיד (חניך, סגל או אחר). שורה לכל אדם.</p>
+      <h2>ייבוא רשימה</h2><p class="mut" style="margin:0 0 8px">מדביקים שורות מאקסל: שם מלא, מייל, תפקיד (חניך או מנהל; ספקים מגדירים ידנית ברשימה). שורה לכל אדם.</p>
       <textarea id="imp-x" aria-label="שורות לייבוא" dir="rtl" placeholder="ישראל ישראלי, israel@gmail.com, חניך"></textarea>
       <div style="margin-top:10px"><button class="btn pri" id="imp-go" style="background:var(--kam);border-color:var(--kam)">הוספה לרשימה</button></div>
     </div>
     <div class="card pane" style="margin-top:14px">
-      <form class="tools" id="addf"><input id="an" placeholder="שם מלא" aria-label="שם מלא" required><input id="am" type="email" placeholder="מייל (Gmail)" aria-label="מייל" dir="ltr" required><select id="ar" aria-label="תפקיד"><option>חניך</option><option>סגל</option><option value="אחר">אחר (לא מזמין)</option></select><button class="btn pri" style="background:var(--kam);border-color:var(--kam);flex:0 0 auto">הוספה</button></form>
+      <form class="tools" id="addf"><input id="an" placeholder="שם מלא" aria-label="שם מלא" required><input id="am" type="email" placeholder="מייל (Gmail)" aria-label="מייל" dir="ltr" required><select id="ar" aria-label="תפקיד"></select><button class="btn pri" style="background:var(--kam);border-color:var(--kam);flex:0 0 auto">הוספה</button></form>
+      <p class="note" id="ar-hint" style="margin:-4px 0 12px"></p>
       <div class="tools"><input type="search" id="uq" placeholder="חיפוש לפי שם או מייל" aria-label="חיפוש מורשה"></div>
       <div class="mut" id="ucount" style="margin-bottom:6px"></div>
-      <div class="scroll"><table><thead><tr><th>שם מלא</th><th>מייל</th><th>תפקיד</th><th>קמ״ט</th><th>ספק</th><th class="num">ארוחות החודש</th><th></th></tr></thead><tbody id="ulist"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>שם מלא</th><th>מייל</th><th>תפקיד</th><th class="num">ארוחות החודש</th><th></th></tr></thead><tbody id="ulist"></tbody></table></div>
     </div>
   </div>
 </main>
@@ -144,7 +151,7 @@
 <!-- ספק -->
 <section id="supv" data-scr hidden>
 <header><div class="wrap top">
-  <div class="brand"><i style="background:var(--sup)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/></svg></i><span id="sname"></span></div>
+  <div class="brand"><i style="background:var(--sup)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/></svg></i><span id="sname"></span><select id="s-pick" hidden aria-label="בחירת ספק" style="width:auto;min-height:40px"></select></div>
   <span style="margin-inline-start:auto;display:flex;gap:8px"><button class="out" data-switch hidden>החלפת ממשק</button><button class="out" data-out>התנתקות</button></span>
 </div></header>
 <main class="wrap">
@@ -180,6 +187,16 @@
   <p class="mut" style="margin:0;font-size:16px" id="gv-d"></p>
   <button class="btn pri wide" id="gv-yes">אישור – נאסף</button>
   <button class="btn wide" id="gv-no" style="font-weight:700">ביטול</button>
+</div></div>
+
+<!-- חלון ביטול הזמנה -->
+<div class="veil" id="oveil"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ov-t">
+  <b id="ov-t" style="font-size:22px"></b>
+  <p class="mut" style="margin:0;font-size:16px" id="ov-d"></p>
+  <label for="ov-r">סיבה (לא חובה)</label><input id="ov-r" placeholder="למשל: הזמין בטעות">
+  <div class="chips" id="ov-c"><button type="button">הזמין בטעות</button><button type="button">לא הגיע לאסוף</button><button type="button">כפילות</button></div>
+  <button class="btn pri wide" id="ov-yes" style="background:#A3341A;border-color:#A3341A">ביטול ההזמנה</button>
+  <button class="btn wide" id="ov-no" style="font-weight:700">חזרה בלי לבטל</button>
 </div></div>
 
 <!-- חלון פתק נוסף -->
