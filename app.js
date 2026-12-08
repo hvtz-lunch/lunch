@@ -310,14 +310,22 @@ async function renderOrders(refetch = true) {
   $('ocount').textContent = (r.length - nc) + ' הזמנות' + (nc ? ' · ' + nc + ' בוטלו' : '');
   const st = o => o.cancelled_at ? `<span class="pill cx" title="${esc(o.cancel_reason || '')}">בוטל ${hm(o.cancelled_at)}</span><span class="by">${esc(o.cancelled_by ? 'ע״י ' + o.cancelled_by : '')}${o.cancel_reason ? ' · ' + esc(o.cancel_reason) : ''}</span>`
     : o.collected_at ? '<span class="pill ok">נאסף ' + hm(o.collected_at) + '</span>' : '<span class="pill wait">טרם נאסף</span>';
-  $('olist').innerHTML = r.map(o => `<tr class="${o.cancelled_at ? 'cxrow' : ''}"><td>${dmy(o.meal_day)}</td><td>${hm(o.created_at)}</td><td>${esc(o.eater_name)} ${o.extra_reason ? `<span class="pill xt" title="${esc(o.extra_reason)}">פתק נוסף</span>` : ''}${o.collector_name ? `<span class="by">נאסף ע״י ${esc(o.collector_name)}</span>` : ''}</td><td>${esc(o.supplier)}</td><td>${st(o)}</td><td>${!o.cancelled_at && !o.collected_at ? `<button class="rm" data-cx="${o.id}">ביטול הזמנה</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">אין הזמנות בתאריך הזה</td></tr>';
+  $('olist').innerHTML = r.map(o => `<tr class="${o.cancelled_at ? 'cxrow' : ''}"><td>${dmy(o.meal_day)}</td><td>${hm(o.created_at)}</td><td>${esc(o.eater_name)} ${o.extra_reason ? `<span class="pill xt" title="${esc(o.extra_reason)}">פתק נוסף</span>` : ''}${o.collector_name ? `<span class="by">נאסף ע״י ${esc(o.collector_name)}</span>` : ''}</td><td>${esc(o.supplier)}</td><td>${st(o)}</td><td>${o.cancelled_at ? '' : o.collected_at ? `<button class="rm" data-uc="${o.id}">ביטול סימון איסוף</button>` : `<button class="rm" data-cx="${o.id}">ביטול הזמנה</button>`}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">אין הזמנות בתאריך הזה</td></tr>';
 }
 let cxOrder = null;
 const closeO = () => { $('oveil').classList.remove('on'); cxOrder = null; };
 $('ov-no').onclick = closeO;
 $('oveil').onclick = e => { if (e.target.id === 'oveil') closeO(); };
 $('ov-c').onclick = e => { const b = e.target.closest('button'); if (b) { $('ov-r').value = b.textContent; $('ov-r').focus(); } };
-$('olist').onclick = e => {
+$('olist').onclick = async e => {
+  const u = e.target.closest('[data-uc]');
+  if (u) {
+    if (!u.dataset.armed) { u.dataset.armed = '1'; u.textContent = 'ללחוץ שוב לאישור'; setTimeout(() => { if (u.isConnected) { delete u.dataset.armed; u.textContent = 'ביטול סימון איסוף'; } }, 4000); return; }
+    u.disabled = true;
+    try { await rpc('mark_collected', { p_order: +u.dataset.uc, p_collected: false }); toast('סימון האיסוף בוטל'); renderOrders(true); }
+    catch (err) { toast(errText(err)); u.disabled = false; }
+    return;
+  }
   const b = e.target.closest('[data-cx]'); if (!b) return;
   cxOrder = ordersCache.find(o => o.id === +b.dataset.cx); if (!cxOrder) return;
   $('ov-t').textContent = 'לבטל את ההזמנה של ' + cxOrder.eater_name + '?';
@@ -370,7 +378,7 @@ async function renderUsers(refetch = true) {
   const self = u => u.id === me.person_id;
   const roleCell = u => self(u) ? `<span class="pill rl">${esc(u.role)}</span><span class="by">אי אפשר לשנות לעצמך</span>`
     : `<select data-role="${u.id}" aria-label="תפקיד של ${esc(u.full_name)}">${roleOpts(roleVal(u))}</select>`;
-  $('ulist').innerHTML = r.map(u => `<tr><td>${esc(u.full_name)}</td><td dir="ltr" style="text-align:right">${esc(u.email)}</td><td>${roleCell(u)}</td><td class="num">${u.role === 'ספק' ? '–' : counts[u.id] || 0}</td><td style="display:flex;gap:4px;justify-content:flex-end">${u.role !== 'ספק' ? `<button class="got" data-xg="${u.id}">פתק נוסף</button>` : ''}${self(u) ? '' : `<button class="rm" data-rm="${u.id}">הסרה</button>`}</td></tr>`).join('') ||
+  $('ulist').innerHTML = r.map(u => `<tr><td class="u-n">${esc(u.full_name)}</td><td class="u-e" dir="ltr">${esc(u.email)}</td><td class="u-r">${roleCell(u)}</td><td class="num u-c${u.role === 'ספק' ? ' na' : ''}">${u.role === 'ספק' ? '–' : counts[u.id] || 0}</td><td class="acts"><div>${u.role !== 'ספק' ? `<button class="got" data-xg="${u.id}">פתק נוסף</button>` : ''}${self(u) ? '' : `<button class="rm" data-rm="${u.id}">הסרה</button>`}</div></td></tr>`).join('') ||
     `<tr><td colspan="5" class="empty">${people.length ? 'לא נמצאו מורשים' : 'הרשימה ריקה. אפשר להוסיף אנשים או לייבא מאקסל'}</td></tr>`;
 }
 $('uq').addEventListener('input', () => renderUsers(false));
@@ -452,7 +460,7 @@ async function renderS() {
   const by = {}; mine.forEach(o => by[o.meal_day] = (by[o.meal_day] || 0) + 1);
   countUp($('s-today'), t.length); countUp($('s-month'), mine.length);
   $('s-got').innerHTML = t.filter(o => o.collected_at).length + `<small style="font-size:18px;color:var(--mut);font-weight:400"> מתוך ${t.length}</small>`;
-  $('s-list').innerHTML = t.map(o => `<tr><td>${hm(o.created_at)}</td><td>${esc(o.eater_name)} ${o.extra_reason ? `<span class="pill xt" title="${esc(o.extra_reason)}">פתק נוסף</span>` : ''}</td><td>${o.collector_name ? esc(o.collector_name) : 'בעצמו'}</td><td>${o.collected_at && !me.is_admin ? '<span class="pill ok">✓ נאסף ' + hm(o.collected_at) + '</span>' : `<button class="got ${o.collected_at ? 'on' : ''}" data-got="${o.id}" data-on="${o.collected_at ? 1 : 0}" ${o.collected_at ? 'title="ביטול סימון האיסוף"' : ''}>${o.collected_at ? '✓ נאסף ' + hm(o.collected_at) : 'סימון נאסף'}</button>`}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">עוד אין הזמנות היום</td></tr>';
+  $('s-list').innerHTML = t.map(o => `<tr><td>${hm(o.created_at)}</td><td>${esc(o.eater_name)} ${o.extra_reason ? `<span class="pill xt" title="${esc(o.extra_reason)}">פתק נוסף</span>` : ''}</td><td>${o.collector_name ? esc(o.collector_name) : 'בעצמו'}</td><td>${o.collected_at ? '<span class="pill ok">✓ נאסף ' + hm(o.collected_at) + '</span>' : `<button class="got" data-got="${o.id}">סימון נאסף</button>`}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">עוד אין הזמנות היום</td></tr>';
   const n = +today().slice(8), mx = Math.max(1, ...Object.values(by)), sd = $('s-days');
   sd.classList.toggle('still', sd.dataset.drawn === '1'); sd.dataset.drawn = '1';
   sd.innerHTML = Array.from({ length: n }, (_, k) => {
@@ -460,10 +468,26 @@ async function renderS() {
     return `<div class="vb ${iso === today() ? 'now' : ''}" title="${dow(iso)} ${dmy(iso)}: ${v} ארוחות"><em>${v || ''}</em><i style="height:${Math.max(v ? 6 : 2, v / mx * 100)}%"></i><small>${k + 1}</small></div>`;
   }).join('');
 }
+/* ---------- איפוס כל ההזמנות ---------- */
+const closeR = () => { $('rveil').classList.remove('on'); $('rv-p').value = ''; $('rv-yes').disabled = true; };
+$('dz-open').onclick = async () => {
+  $('rv-n').textContent = 'כל';
+  $('rveil').classList.add('on'); setTimeout(() => $('rv-p').focus(), 50);
+  try { const { count } = await sb.from('orders').select('id', { count: 'exact', head: true }); if (count != null) $('rv-n').textContent = count.toLocaleString('he-IL'); } catch (e) {}
+};
+$('rv-no').onclick = closeR;
+$('rveil').onclick = e => { if (e.target.id === 'rveil') closeR(); };
+$('rv-p').addEventListener('input', () => { $('rv-yes').disabled = !$('rv-p').value; });
+$('rv-p').addEventListener('keydown', e => { if (e.key === 'Enter' && $('rv-p').value) $('rv-yes').click(); });
+$('rv-yes').onclick = async () => {
+  const btn = $('rv-yes'); btn.disabled = true;
+  try { const n = await rpc('reset_all_orders', { p_password: $('rv-p').value }); closeR(); toast('נמחקו ' + n + ' הזמנות. המערכת אופסה'); renderOrders(true); }
+  catch (e) { toast(errText(e)); $('rv-p').select(); btn.disabled = false; }
+};
 $('s-pick').addEventListener('change', () => { $('s-days').dataset.drawn = ''; renderS(); });
 $('s-list').onclick = async e => {
   const b = e.target.closest('[data-got]'); if (!b) return;
-  try { await rpc('mark_collected', { p_order: +b.dataset.got, p_collected: b.dataset.on !== '1' }); renderS(); }
+  try { await rpc('mark_collected', { p_order: +b.dataset.got, p_collected: true }); renderS(); }
   catch (err) { toast(errText(err)); }
 };
 
