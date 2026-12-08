@@ -184,7 +184,7 @@ async function cadetHome() {
   $('order-area').hidden = !!mine && !extraMode;
   $('oa-h').innerHTML = extraMode ? 'בחר ספק לפתק הנוסף · <button class="lnk" data-noextra>ביטול</button>' : 'בחר ספק';
   if (!mine || extraMode) $('slist').innerHTML = supSorted().map(s =>
-    `<div class="suprow ${s.active ? '' : 'closed'}">${MENUS[s.id] ? `<button class="mic" data-menu="${s.id}" aria-label="התפריט של ${esc(s.name)}"><img src="sup${s.id}.webp" alt=""><span>תפריט</span></button>` : `<span class="bdg" style="background:${COLORS[(s.id - 1) % COLORS.length]}">${esc(s.name[0])}</span>`}<button class="sup ${s.active ? '' : 'closed'}" data-i="${s.id}" ${s.active ? '' : 'aria-disabled="true"'}><b>${esc(s.name)}</b>${s.active ? '' : '<span class="soon">סגור כרגע</span>'}<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B615A" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button></div>`).join('');
+    `<div class="suprow ${s.active ? '' : 'closed'}">${MENUS[s.id] ? `<button class="mic" data-menu="${s.id}" aria-label="התפריט של ${esc(s.name)}"><img src="sup${s.id}.webp" alt=""><span>תפריט</span></button>` : `<span class="bdg" style="background:${COLORS[(s.id - 1) % COLORS.length]}">${esc(s.name[0])}</span>`}<button class="sup ${s.active ? '' : 'closed'}" data-i="${s.id}" ${s.active ? '' : 'aria-disabled="true"'}><b>${esc(s.name)}</b>${s.active ? '' : '<span class="soon">בקרוב דיגיטלי</span>'}<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B615A" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button></div>`).join('');
   const p = tickets.filter(t => !t.mine || t.extra_reason).length;
   $('b-tix').hidden = !p;
   $('b-tix').textContent = p > 1 ? 'עוד ' + p + ' פתקים להצגה בקופה' : 'עוד פתק אחד להצגה בקופה';
@@ -232,29 +232,48 @@ let pend = null;
 $('slist').onclick = async e => {
   const mb = e.target.closest('[data-menu]'); if (mb) { openMenu(+mb.dataset.menu); return; }
   const b = e.target.closest('.sup'); if (!b) return;
-  if (b.classList.contains('closed')) { toast('הספק הזה עוד לא פתוח להזמנות'); return; }
+  if (b.classList.contains('closed')) { toast('הספק הזה יעבור לפתק דיגיטלי בקרוב'); return; }
   const s = suppliers.find(x => x.id === +b.dataset.i); pend = s.id;
   $('cv-t').textContent = (extraMode ? 'פתק נוסף מ' : 'להזמין מ') + s.name + '?';
   $('cv-sub').textContent = extraMode ? 'זה הפתק הנוסף שקיבלת מהקמ״ט. אחרי האישור לא ניתן לשנות.' : 'זו הארוחה שלך להיום. אחרי האישור לא ניתן לשנות.';
   if (MENUS[s.id]) { $('cv-b').innerHTML = `<img src="sup${s.id}.webp" alt="">`; $('cv-b').style.background = MENUS[s.id].c; }
   else { $('cv-b').textContent = s.name[0]; $('cv-b').style.background = COLORS[(s.id - 1) % COLORS.length]; }
   if (!collectorOpts) { try { collectorOpts = await rpc('collector_options'); } catch (_) { collectorOpts = []; } }
-  $('cv-col').innerHTML = '<option value="">אני אוסף בעצמי</option>' + collectorOpts.map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('');
-  $('cveil').classList.add('on'); setTimeout(() => $('cv-yes').focus(), 50);
+  cvStep(1); $('cveil').classList.add('on'); setTimeout(() => $('cv-self').focus(), 50);
 };
+let cvPick = null;
+function cvStep(n) {
+  $('cv-s1').hidden = n !== 1; $('cv-s2').hidden = n !== 2;
+  if (n === 2) { cvPick = null; $('cv-q').value = ''; cvList(); cvBtn(); setTimeout(() => $('cv-q').focus(), 50); }
+}
+function cvList() {
+  const q = $('cv-q').value.trim().toLowerCase();
+  const r = collectorOpts.filter(p => !q || p.full_name.toLowerCase().includes(q));
+  $('cv-list').innerHTML = r.map(p => `<button role="option" aria-selected="${cvPick === p.id}" data-p="${p.id}">${esc(p.full_name)}</button>`).join('') ||
+    `<p class="empty">${collectorOpts.length ? 'לא נמצא שם כזה' : 'אין חברים זמינים לבחירה'}</p>`;
+}
+function cvBtn() {
+  const p = collectorOpts.find(x => x.id === cvPick);
+  $('cv-yes').disabled = !p; $('cv-yes').textContent = p ? 'אישור – ' + p.full_name + ' יאסוף' : 'בחר חבר מהרשימה';
+}
+$('cv-fr').onclick = () => cvStep(2);
+$('cv-back').onclick = () => cvStep(1);
+$('cv-q').oninput = cvList;
+$('cv-list').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; cvPick = +b.dataset.p; cvList(); cvBtn(); };
+async function placeOrder(col, btn) {
+  if (pend === null) return;
+  btn.disabled = true;
+  try {
+    await rpc('place_order', { p_supplier: pend, p_collector: col, p_extra: extraMode }); extraMode = false;
+    closeCv(); tickets = await rpc('my_tickets'); printNext = true; showTix(); $('today').dataset.st = '';
+  } catch (e) { toast(errText(e)); }
+  finally { btn.disabled = false; if (btn.id === 'cv-yes') cvBtn(); }
+}
+$('cv-self').onclick = () => placeOrder(null, $('cv-self'));
 const closeCv = () => { $('cveil').classList.remove('on'); pend = null; };
 $('cv-no').onclick = closeCv;
 $('cveil').onclick = e => { if (e.target.id === 'cveil') closeCv(); };
-$('cv-yes').onclick = async () => {
-  if (pend === null) return;
-  const btn = $('cv-yes'); btn.disabled = true;
-  const col = $('cv-col').value;
-  try {
-    await rpc('place_order', { p_supplier: pend, p_collector: col === '' ? null : +col, p_extra: extraMode }); extraMode = false;
-    closeCv(); tickets = await rpc('my_tickets'); printNext = true; showTix(); $('today').dataset.st = '';
-  } catch (e) { toast(errText(e)); }
-  finally { btn.disabled = false; }
-};
+$('cv-yes').onclick = () => cvPick && placeOrder(cvPick, $('cv-yes'));
 
 const ck = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#1F6B45" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function tHTML(t) {

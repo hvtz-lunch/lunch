@@ -179,10 +179,19 @@
 <div class="veil" id="cveil"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cv-t">
   <div style="display:flex;align-items:center;gap:12px"><span class="bdg" id="cv-b"></span><b id="cv-t" style="font-size:22px;line-height:1.2"></b></div>
   <p class="mut" style="margin:0;font-size:16px" id="cv-sub">זו הארוחה שלך להיום. אחרי האישור לא ניתן לשנות.</p>
-  <label for="cv-col">מי יאסוף את הארוחה?</label><select id="cv-col"></select>
-  <p class="note" style="margin:-4px 0 0">לא נמצא בסניף? בחר חבר שיאסוף בשבילך. הפתק יופיע גם אצלו וגם אצל הספק.</p>
-  <button class="btn pri wide" id="cv-yes">אישור הזמנה</button>
-  <button class="btn wide" id="cv-no" style="font-weight:700">ביטול</button>
+  <div id="cv-s1" class="cvs">
+    <button class="cvo" id="cv-self"><b>אני אוסף בעצמי</b><span>ההזמנה תאושר מיד</span></button>
+    <button class="cvo" id="cv-fr"><b>חבר יאסוף בשבילי</b><span>המשך לבחירת החבר</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="btn wide" id="cv-no" style="font-weight:700">ביטול</button>
+  </div>
+  <div id="cv-s2" class="cvs" hidden>
+    <label for="cv-q">מי יאסוף בשבילך?</label>
+    <input id="cv-q" type="search" placeholder="חיפוש לפי שם" autocomplete="off">
+    <div id="cv-list" class="cvl" role="listbox" aria-label="רשימת חברים"></div>
+    <p class="note" style="margin:0">הפתק יופיע גם אצל החבר וגם אצל הספק.</p>
+    <button class="btn pri wide" id="cv-yes" disabled>בחר חבר מהרשימה</button>
+    <button class="btn wide" id="cv-back" style="font-weight:700">חזרה</button>
+  </div>
 </div></div>
 
 <!-- חלון אישור איסוף -->
