@@ -190,9 +190,9 @@ async function cadetHome() {
   $('oa-h').innerHTML = extraMode ? 'בחר ספק לפתק הנוסף · <button class="lnk" data-noextra>ביטול</button>' : 'בחר ספק';
   if (!mine || extraMode) $('slist').innerHTML = supSorted().map(s =>
     `<div class="suprow ${s.active ? '' : 'closed'}">${MENUS[s.id] ? `<button class="mic" data-menu="${s.id}" aria-label="התפריט של ${esc(s.name)}"><img src="sup${s.id}.webp" alt=""><span>תפריט</span></button>` : `<span class="bdg" style="background:${COLORS[(s.id - 1) % COLORS.length]}">${esc(s.name[0])}</span>`}<button class="sup ${s.active ? '' : 'closed'}" data-i="${s.id}" ${s.active ? '' : 'aria-disabled="true"'}><b>${esc(s.name)}</b>${s.active ? '' : '<span class="soon">בקרוב דיגיטלי</span>'}<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B615A" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button></div>`).join('');
-  const p = tickets.filter(t => !t.mine || t.extra_reason).length;
+  const others = tickets.filter(t => !t.mine || t.extra_reason), p = others.length;
   $('b-tix').hidden = !p;
-  $('b-tix').textContent = p > 1 ? 'עוד ' + p + ' פתקים להצגה בקופה' : 'עוד פתק אחד להצגה בקופה';
+  $('b-tix').textContent = p > 1 ? 'הצגת ' + p + ' פתקים שאתה אוסף' : others[0] && !others[0].mine ? 'הצגת הפתק של ' + (others[0].eater_name || '').split(/\s+/)[0] + ' בקופה' : 'הצגת הפתק הנוסף בקופה';
   renderCal();
   if (cur !== 'cadet-sel') show('cadet-sel');
 }
