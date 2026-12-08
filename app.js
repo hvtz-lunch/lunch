@@ -292,7 +292,7 @@ function tHTML(t) {
   <div class="check">${ck}</div><div style="font-weight:800;font-size:25px">${got ? 'ההזמנה נאספה' : 'ההזמנה נרשמה'}</div>
   <div class="tsup">${esc(t.supplier)}</div>
   ${got ? `<div class="stamp">נאסף ✓ ${hm(t.collected_at)}</div>` : `<div class="liveclk"><i class="dot"></i><b data-clock></b></div>`}<div class="perf"></div>
-  <div class="meta"><div><span>שם</span><b>${esc(t.eater_name)}</b></div><div><span>תאריך ושעה</span><b>${dmy(today())} · ${hm(t.created_at)}</b></div></div>${extra}</div>`;
+  <div class="meta"><div><span>מס׳ פתק</span><b dir="ltr">#${t.id}</b></div><div><span>תאריך ושעה</span><b>${dmy(today())} · ${hm(t.created_at)}</b></div></div>${extra}</div>`;
 }
 function showTix() { show('cadet-tix'); renderTix(true); }
 async function renderTix(fresh) {
@@ -408,7 +408,7 @@ async function renderSum() {
   const days = Object.keys(by).sort();
   $('stotal').textContent = r.length;
   $('sdays').innerHTML = days.map(d => `<tr><td>${dow(d)} ${dmy(d)}</td><td class="num">${by[d]}</td></tr>`).join('') || '<tr><td colspan="2" class="empty">אין הזמנות בטווח</td></tr>';
-  sumText = `שלום רב,\nלהלן סיכום הזמנות חניכי חבצלות ב${supName(s)}\nלתקופה ${dmy(f)}\u200F – ${dmy(t)}\u200F:\n\nסה״כ ${r.length} ארוחות\n\n` +
+  sumText = `שלום רב,\nלהלן סיכום ההזמנות ב${supName(s)}\nלתקופה ${dmy(f)}\u200F – ${dmy(t)}\u200F:\n\nסה״כ ${r.length} ארוחות\n\n` +
     days.map(d => `${dow(d)} ${dmy(d)}\u200F – ${by[d]} ארוחות`).join('\n') + (r.some(o => o.extra_reason) ? `\n\nמתוכן ${r.filter(o => o.extra_reason).length} פתקים נוספים באישור הקמ״ט` : '') + `\n\nבמקרה של אי־התאמה, נשמח שתעדכנו.\nתודה!`;
   sumCsv = 'תאריך\tארוחות\n' + days.map(d => dmy(d) + '\t' + by[d]).join('\n') + '\nסה״כ\t' + r.length;
   $('stext').textContent = sumText;
@@ -517,7 +517,7 @@ async function renderS() {
   const by = {}; mine.forEach(o => by[o.meal_day] = (by[o.meal_day] || 0) + 1);
   countUp($('s-today'), t.length); countUp($('s-month'), mine.length);
   $('s-got').innerHTML = t.filter(o => o.collected_at).length + `<small style="font-size:18px;color:var(--mut);font-weight:400"> מתוך ${t.length}</small>`;
-  $('s-list').innerHTML = t.map(o => `<tr><td>${hm(o.created_at)}</td><td>${esc(o.eater_name)} ${o.extra_reason ? `<span class="pill xt" title="${esc(o.extra_reason)}">פתק נוסף</span>` : ''}</td><td>${o.collector_name ? esc(o.collector_name) : 'בעצמו'}</td><td>${o.collected_at ? '<span class="pill ok">✓ נאסף ' + hm(o.collected_at) + '</span>' : `<button class="got" data-got="${o.id}">סימון נאסף</button>`}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">עוד אין הזמנות היום</td></tr>';
+  $('s-list').innerHTML = t.map(o => `<tr><td>${hm(o.created_at)}</td><td><b dir="ltr">#${o.id}</b> ${o.extra_reason ? `<span class="pill xt" title="${esc(o.extra_reason)}">פתק נוסף</span>` : ''}</td><td>${o.collector_name ? 'חבר' : 'בעצמו'}</td><td>${o.collected_at ? '<span class="pill ok">✓ נאסף ' + hm(o.collected_at) + '</span>' : `<button class="got" data-got="${o.id}">סימון נאסף</button>`}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">עוד אין הזמנות היום</td></tr>';
   const n = +today().slice(8), mx = Math.max(1, ...Object.values(by)), sd = $('s-days');
   sd.classList.toggle('still', sd.dataset.drawn === '1'); sd.dataset.drawn = '1';
   sd.innerHTML = Array.from({ length: n }, (_, k) => {
@@ -596,18 +596,18 @@ async function renderE() {
 }
 function eList() {
   const q = $('e-q').value.trim().toLowerCase();
-  const r = eRows.filter(o => !q || (o.eater_name || '').toLowerCase().includes(q) || (o.supplier || '').toLowerCase().includes(q));
+  const r = eRows.filter(o => !q || String(o.id).includes(q.replace('#', '')) || (o.supplier || '').toLowerCase().includes(q));
   $('e-cnt').textContent = r.length + ' שורות';
   const st = o => o.cancelled_at ? '<span class="pill cx">בוטל</span>' : o.collected_at ? `<span class="pill ok">נאסף ${hm(o.collected_at)}</span>` : '<span class="pill wait">לא נאסף</span>';
-  $('e-list').innerHTML = r.slice(0, 400).map(o => `<tr><td>${dmy(o.meal_day)}</td><td>${hm(o.created_at)}</td><td>${esc(o.supplier)}</td><td>${esc(o.eater_name)}${o.extra_reason ? ' <span class="pill xt">פתק נוסף</span>' : ''}</td><td>${st(o)}</td></tr>`).join('') +
+  $('e-list').innerHTML = r.slice(0, 400).map(o => `<tr><td>${dmy(o.meal_day)}</td><td>${hm(o.created_at)}</td><td>${esc(o.supplier)}</td><td><b dir="ltr">#${o.id}</b>${o.extra_reason ? ' <span class="pill xt">פתק נוסף</span>' : ''}</td><td>${st(o)}</td></tr>`).join('') +
     (r.length > 400 ? `<tr><td colspan="5" class="empty">מוצגות 400 השורות הראשונות. הקובץ לאקסל כולל את כולן</td></tr>` : '') ||
     '<tr><td colspan="5" class="empty">אין הזמנות</td></tr>';
 }
 $('e-xl').onclick = () => {
   if (!eRows.length) { toast('אין נתונים לייצוא בטווח הזה'); return; }
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const lines = [['תאריך', 'שעת הזמנה', 'ספק', 'שם', 'פתק נוסף', 'סטטוס', 'שעת איסוף'].map(q).join(',')]
-    .concat([...eRows].reverse().map(o => [dmy(o.meal_day), hm(o.created_at), o.supplier, o.eater_name, o.extra_reason ? 'כן' : '',
+  const lines = [['תאריך', 'שעת הזמנה', 'ספק', 'מס׳ פתק', 'פתק נוסף', 'סטטוס', 'שעת איסוף'].map(q).join(',')]
+    .concat([...eRows].reverse().map(o => [dmy(o.meal_day), hm(o.created_at), o.supplier, o.id, o.extra_reason ? 'כן' : '',
       o.cancelled_at ? 'בוטל' : o.collected_at ? 'נאסף' : 'לא נאסף', o.collected_at ? hm(o.collected_at) : ''].map(q).join(',')));
   const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);

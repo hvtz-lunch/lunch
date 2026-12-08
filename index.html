@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1F6B45">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>ארוחות צהריים – חבצלות</title>
+<title>ארוחות צהריים</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 
@@ -21,8 +21,8 @@
 <!-- חניך: כניסה -->
 <section id="cadet-login" data-scr hidden><div class="phone"><div class="cs">
     <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:30px;text-align:center;align-items:center">
-    <div class="stubs" aria-hidden="true"><div class="stub"></div><div class="stub"></div><div class="stub"><span>חבצלות</span><b>ארוחת צהריים</b><span>פתק דיגיטלי</span></div></div>
-    <div><h1>ארוחות צהריים</h1><div class="mut" style="font-size:19px">הכשרת חבצלות</div></div>
+    <div class="stubs" aria-hidden="true"><div class="stub"></div><div class="stub"></div><div class="stub"><span>פתק</span><b>ארוחת צהריים</b><span>פתק דיגיטלי</span></div></div>
+    <div><h1>ארוחות צהריים</h1><div class="mut" style="font-size:19px">פתק דיגיטלי לארוחת צהריים</div></div>
   </div>
   <div class="err" id="cl-err" hidden></div>
   <button class="btn wide" id="b-google" style="font-weight:700">
@@ -43,7 +43,7 @@
   <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;text-align:center">
     <div style="width:84px;height:84px;border-radius:50%;background:#F6E3DD;display:grid;place-items:center"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#A3341A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
     <h1>אין לך הרשאה למערכת</h1>
-    <p class="mut" style="margin:0;font-size:17px">החשבון <b dir="ltr" id="den-mail"></b> לא נמצא ברשימת חניכי וסגל חבצלות.<br>אם זו טעות, פנה לקמ״ט.</p>
+    <p class="mut" style="margin:0;font-size:17px">החשבון <b dir="ltr" id="den-mail"></b> לא נמצא ברשימת המורשים.<br>אם זו טעות, פנה לקמ״ט.</p>
   </div>
   <button class="btn wide" data-out>התחברות עם חשבון אחר</button>
 </div></div></section>
@@ -177,9 +177,9 @@
   </div>
   <div class="card pane" style="margin-top:16px">
     <div class="head" style="margin-bottom:10px"><h2 style="margin:0">פירוט הזמנות</h2><button class="btn" id="e-xl">הורדה לאקסל</button></div>
-    <div class="tools"><input type="search" id="e-q" placeholder="חיפוש לפי שם או ספק" aria-label="חיפוש בפירוט"></div>
+    <div class="tools"><input type="search" id="e-q" placeholder="חיפוש לפי מס׳ פתק או ספק" aria-label="חיפוש בפירוט"></div>
     <div class="mut" id="e-cnt" style="margin-bottom:6px"></div>
-    <div class="scroll" id="e-lw"><table><thead><tr><th>תאריך</th><th>שעה</th><th>ספק</th><th>שם</th><th>סטטוס</th></tr></thead><tbody id="e-list"></tbody></table></div>
+    <div class="scroll" id="e-lw"><table><thead><tr><th>תאריך</th><th>שעה</th><th>ספק</th><th>מס׳ פתק</th><th>סטטוס</th></tr></thead><tbody id="e-list"></tbody></table></div>
   </div>
 </main>
 </section>
@@ -190,7 +190,7 @@
   <span style="margin-inline-start:auto;display:flex;gap:8px"><button class="out" data-switch hidden>החלפת ממשק</button><button class="out" data-out>התנתקות</button></span>
 </div></header>
 <main class="wrap">
-  <div class="head"><div><div class="mut" id="sdlabel"></div><h1>הזמנות חניכי חבצלות אצלך</h1></div><span class="live"><i class="dot"></i>מתעדכן בזמן אמת</span></div>
+  <div class="head"><div><div class="mut" id="sdlabel"></div><h1>ההזמנות אצלך</h1></div><span class="live"><i class="dot"></i>מתעדכן בזמן אמת</span></div>
   <div class="card hero">
     <div><div class="mut" style="font-size:18px;font-weight:700">ארוחות היום</div><div class="big" id="s-today">–</div></div>
     <div style="display:flex;gap:36px;flex-wrap:wrap">
@@ -199,8 +199,8 @@
     </div>
   </div>
   <div class="cols">
-    <div class="card pane"><h2>היום – לפי סדר הגעה</h2><p class="note" style="margin:-4px 0 10px">מי שאוסף מציג פתק – מחפשים את השם ומסמנים "נאסף". סימון שגוי מתקנים דרך הקמ״ט</p>
-      <div class="scroll"><table><thead><tr><th>שעה</th><th>חניך</th><th>אוסף</th><th>סטטוס</th></tr></thead><tbody id="s-list"></tbody></table></div></div>
+    <div class="card pane"><h2>היום – לפי סדר הגעה</h2><p class="note" style="margin:-4px 0 10px">מי שאוסף מציג פתק – מחפשים את מס׳ הפתק ומסמנים "נאסף". סימון שגוי מתקנים דרך הקמ״ט</p>
+      <div class="scroll"><table><thead><tr><th>שעה</th><th>מס׳ פתק</th><th>אוסף</th><th>סטטוס</th></tr></thead><tbody id="s-list"></tbody></table></div></div>
     <div class="card pane"><h2>החודש – לפי יום</h2><div class="vchart" id="s-days"></div><p class="note" style="margin:14px 0 0">הספירה החודשית היא הבסיס להתחשבנות מול הקמ״ט.</p></div>
   </div>
 </main>
@@ -269,8 +269,8 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=13"></script>
-<script src="menus.js?v=13"></script>
-<script src="app.js?v=13"></script>
+<script src="config.js?v=15"></script>
+<script src="menus.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
