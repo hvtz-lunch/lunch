@@ -184,7 +184,7 @@ async function cadetHome() {
   $('order-area').hidden = !!mine && !extraMode;
   $('oa-h').innerHTML = extraMode ? 'בחר ספק לפתק הנוסף · <button class="lnk" data-noextra>ביטול</button>' : 'בחר ספק';
   if (!mine || extraMode) $('slist').innerHTML = supSorted().map(s =>
-    `<button class="sup ${s.active ? '' : 'closed'}" data-i="${s.id}" ${s.active ? '' : 'aria-disabled="true"'}><span class="bdg" style="background:${COLORS[(s.id - 1) % COLORS.length]}">${esc(s.name[0])}</span><b>${esc(s.name)}</b>${s.active ? '' : '<span class="soon">סגור כרגע</span>'}<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B615A" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>`).join('');
+    `<div class="suprow ${s.active ? '' : 'closed'}">${MENUS[s.id] ? `<button class="mic" data-menu="${s.id}" aria-label="התפריט של ${esc(s.name)}"><img src="sup${s.id}.webp" alt=""><span>תפריט</span></button>` : `<span class="bdg" style="background:${COLORS[(s.id - 1) % COLORS.length]}">${esc(s.name[0])}</span>`}<button class="sup ${s.active ? '' : 'closed'}" data-i="${s.id}" ${s.active ? '' : 'aria-disabled="true"'}><b>${esc(s.name)}</b>${s.active ? '' : '<span class="soon">סגור כרגע</span>'}<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B615A" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button></div>`).join('');
   const p = tickets.filter(t => !t.mine || t.extra_reason).length;
   $('b-tix').hidden = !p;
   $('b-tix').textContent = p > 1 ? 'עוד ' + p + ' פתקים להצגה בקופה' : 'עוד פתק אחד להצגה בקופה';
@@ -197,14 +197,47 @@ $('order-area').addEventListener('click', e => { if (e.target.closest('[data-noe
 $('b-tix').onclick = () => showTix();
 $('b-back-sel').onclick = () => { $('today').dataset.st = ''; cadetHome(); };
 
+/* ---------- תפריט ספק ---------- */
+function menuHTML(m) {
+  const plus = '<i class="pl" aria-hidden="true">+</i>';
+  const row = r => '<div class="grow">' + r.map(x => `<span class="gi">${esc(x)}</span>`).join(plus) + '</div>';
+  let h = `<section class="mget"><span class="ml">מה מקבלים${m.one ? ' · אחת מהאפשרויות' : ''}</span>${m.get.map(row).join('<div class="mor">או</div>')}`;
+  if (m.also) h += `<div class="mor">וגם</div><div class="grow">${m.also.map(x => `<span class="gi">${esc(x)}</span>`).join('')}</div>`;
+  h += '</section>';
+  for (const sc of m.sec) {
+    h += `<section><h3>${esc(sc.h)}${sc.n ? ` <small>(${esc(sc.n)})</small>` : ''}</h3>`;
+    if (sc.grid) h += `<ul class="mgrid">${sc.grid.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    if (sc.chips) h += `<ul class="mchips">${sc.chips.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    if (sc.list) h += `<ul class="mlist">${sc.list.map(([t, d, x]) => `<li${typeof x === 'number' ? ` class="lnk2" data-menu="${x}" role="button" tabindex="0"` : ''}><b>${esc(t)}${typeof x === 'string' ? ` <em>${esc(x)}</em>` : ''}</b>${d ? `<span>${esc(d)}${typeof x === 'number' ? ' · לחצו לפירוט' : ''}</span>` : ''}</li>`).join('')}</ul>`;
+    h += '</section>';
+  }
+  if (m.map) h += `<a class="mmap" href="${m.map}" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>ניווט למסעדה ב-Google Maps</a>`;
+  if (m.loc) h += `<p class="mloc">מיקום: ${esc(m.loc)}</p>`;
+  return h;
+}
+function openMenu(id) {
+  const m = MENUS[id]; if (!m) return;
+  $('mv-h').style.background = m.c; $('mv-i').src = `sup${id}.webp`; $('mv-t').textContent = m.name;
+  $('mv-b').innerHTML = menuHTML(m); $('mv-b').scrollTop = 0;
+  document.querySelector('.msheet').style.setProperty('--mc', m.c);
+  $('mveil').classList.add('on'); setTimeout(() => $('mv-x').focus(), 50);
+}
+const closeM = () => $('mveil').classList.remove('on');
+$('mv-x').onclick = closeM;
+$('mveil').onclick = e => { if (e.target.id === 'mveil') closeM(); };
+$('mv-b').onclick = e => { const l = e.target.closest('[data-menu]'); if (l) openMenu(+l.dataset.menu); };
+$('mv-b').onkeydown = e => { const l = e.target.closest('[data-menu]'); if (l && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openMenu(+l.dataset.menu); } };
+
 let pend = null;
 $('slist').onclick = async e => {
+  const mb = e.target.closest('[data-menu]'); if (mb) { openMenu(+mb.dataset.menu); return; }
   const b = e.target.closest('.sup'); if (!b) return;
   if (b.classList.contains('closed')) { toast('הספק הזה עוד לא פתוח להזמנות'); return; }
   const s = suppliers.find(x => x.id === +b.dataset.i); pend = s.id;
   $('cv-t').textContent = (extraMode ? 'פתק נוסף מ' : 'להזמין מ') + s.name + '?';
   $('cv-sub').textContent = extraMode ? 'זה הפתק הנוסף שקיבלת מהקמ״ט. אחרי האישור לא ניתן לשנות.' : 'זו הארוחה שלך להיום. אחרי האישור לא ניתן לשנות.';
-  $('cv-b').textContent = s.name[0]; $('cv-b').style.background = COLORS[(s.id - 1) % COLORS.length];
+  if (MENUS[s.id]) { $('cv-b').innerHTML = `<img src="sup${s.id}.webp" alt="">`; $('cv-b').style.background = MENUS[s.id].c; }
+  else { $('cv-b').textContent = s.name[0]; $('cv-b').style.background = COLORS[(s.id - 1) % COLORS.length]; }
   if (!collectorOpts) { try { collectorOpts = await rpc('collector_options'); } catch (_) { collectorOpts = []; } }
   $('cv-col').innerHTML = '<option value="">אני אוסף בעצמי</option>' + collectorOpts.map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('');
   $('cveil').classList.add('on'); setTimeout(() => $('cv-yes').focus(), 50);
