@@ -20,12 +20,14 @@ const dow = s => HE[new Date(s + 'T12:00:00').getDay()];
 const ROLE_INFO = {
   'חניך': 'רואה רק את ממשק הזמנת הארוחה: מזמין ארוחה אחת ביום ומציג פתק בקופה.',
   'ספק': 'רואה רק את ממשק הספק של הספק שנבחר: ההזמנות אצלו בזמן אמת וסימון איסוף.',
-  'מנהל': 'רואה את כל הממשקים: הזמנת ארוחה, ממשק קמ״ט (הרשאות, ביטולים, פתקים נוספים, סיכומים) וממשק הספקים.'
+  'מנהל': 'רואה את כל הממשקים: הזמנת ארוחה, ממשק קמ״ט (הרשאות, ביטולים, פתקים נוספים, סיכומים) וממשק הספקים.',
+  'חברה כלכלית': 'רואה רק את ממשק החברה הכלכלית: ניטור ההזמנות בכל הספקים, היום ואחורה. צפייה בלבד, בלי הזמנה.'
 };
 const roleVal = u => u.role === 'ספק' ? 'ספק:' + u.supplier_id : u.role;
-const roleOpts = sel => `<option value="חניך" ${sel === 'חניך' ? 'selected' : ''}>חניך</option><option value="מנהל" ${sel === 'מנהל' ? 'selected' : ''}>מנהל</option>` +
+const roleOpts = sel => `<option value="חניך" ${sel === 'חניך' ? 'selected' : ''}>חניך</option><option value="מנהל" ${sel === 'מנהל' ? 'selected' : ''}>מנהל</option><option value="חברה כלכלית" ${sel === 'חברה כלכלית' ? 'selected' : ''}>חברה כלכלית</option>` +
   suppliers.map(x => `<option value="ספק:${x.id}" ${sel === 'ספק:' + x.id ? 'selected' : ''}>ספק – ${esc(x.name)}</option>`).join('');
-const parseRole = v => v.startsWith('ספק:') ? { role: 'ספק', supplier_id: +v.slice(4) } : { role: v === 'מנהל' ? 'מנהל' : 'חניך', supplier_id: null };
+const parseRole = v => v.startsWith('ספק:') ? { role: 'ספק', supplier_id: +v.slice(4) } : { role: ['מנהל', 'חברה כלכלית'].includes(v) ? v : 'חניך', supplier_id: null };
+const ORD = u => u.role === 'חניך' || u.role === 'מנהל';
 const SUP_ORDER = [2, 3, 4, 5, 6, 7, 1];
 const supSorted = () => [...suppliers].sort((a, b) => (b.active - a.active) || (SUP_ORDER.indexOf(a.id) - SUP_ORDER.indexOf(b.id)));
 const COLORS = ['#2E7D5B', '#1F4E79', '#3B6EA5', '#B4532A', '#7A4E2D', '#5B615A', '#8A5A9E'];
@@ -95,6 +97,7 @@ function myDoors() {
   if (me.can_order) d.push({ k: 'cadet', t: 'הזמנת ארוחה', s: 'הזמנה והצגת פתק בקופה', c: 'var(--g)', ic: '<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M8 7c0-1.5 1-2 1-3.5M12 7c0-1.5 1-2 1-3.5M16 7c0-1.5 1-2 1-3.5"/>' });
   if (me.is_admin) d.push({ k: 'admin', t: 'ממשק קמ״ט', s: 'בקרה, הרשאות וסיכום לספקים', c: 'var(--kam)', ic: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' });
   if (me.supplier_id || me.is_admin) d.push({ k: 'supplier', t: me.is_admin ? 'ממשק ספקים' : 'ממשק ספק – ' + (me.supplier_name || ''), s: me.is_admin ? 'צפייה בכל ספק כפי שהספק רואה' : 'ניטור ההזמנות אצל הספק', c: 'var(--sup)', ic: '<path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/>' });
+  if (me.is_econ || me.is_admin) d.push({ k: 'econ', t: 'ממשק החברה הכלכלית', s: 'ניטור ההזמנות בכל הספקים, היום ואחורה', c: 'var(--eco)', ic: '<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>' });
   return d;
 }
 function showPick() {
@@ -112,6 +115,7 @@ function enter(k) {
     if (me.is_admin && !$('s-pick').options.length) $('s-pick').innerHTML = supSorted().map(x => `<option value="${x.id}">${esc(x.name)}${x.active ? '' : ' (סגור)'}</option>`).join('');
     $('sname').textContent = me.supplier_name || ''; show('supv'); startLive(); renderS();
   }
+  else if (k === 'econ') { show('econ'); startLive(); if (!$('e-sup').options.length) { $('e-sup').innerHTML = '<option value="">כל הספקים</option>' + supSorted().map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join(''); ePreset('today'); } else renderE(); }
   else { startLive(); cadetHome(); }
 }
 
@@ -128,6 +132,7 @@ function stopLive() { if (channel) { sb.removeChannel(channel); channel = null; 
 function refresh() {
   if (cur === 'kam') KR[kview]();
   else if (cur === 'supv') renderS();
+  else if (cur === 'econ') renderE();
   else if (cur === 'cadet-tix') renderTix();
   else if (cur === 'cadet-sel') cadetHome();
 }
@@ -430,7 +435,7 @@ async function renderUsers(refetch = true) {
   const self = u => u.id === me.person_id;
   const roleCell = u => self(u) ? `<span class="pill rl">${esc(u.role)}</span><span class="by">אי אפשר לשנות לעצמך</span>`
     : `<select data-role="${u.id}" aria-label="תפקיד של ${esc(u.full_name)}">${roleOpts(roleVal(u))}</select>`;
-  $('ulist').innerHTML = r.map(u => `<tr><td class="u-n">${esc(u.full_name)}</td><td class="u-e" dir="ltr">${esc(u.email)}</td><td class="u-r">${roleCell(u)}</td><td class="num u-c${u.role === 'ספק' ? ' na' : ''}">${u.role === 'ספק' ? '–' : counts[u.id] || 0}</td><td class="acts"><div>${u.role !== 'ספק' ? `<button class="got" data-xg="${u.id}">פתק נוסף</button>` : ''}${self(u) ? '' : `<button class="rm" data-rm="${u.id}">הסרה</button>`}</div></td></tr>`).join('') ||
+  $('ulist').innerHTML = r.map(u => `<tr><td class="u-n">${esc(u.full_name)}</td><td class="u-e" dir="ltr">${esc(u.email)}</td><td class="u-r">${roleCell(u)}</td><td class="num u-c${!ORD(u) ? ' na' : ''}">${!ORD(u) ? '–' : counts[u.id] || 0}</td><td class="acts"><div>${ORD(u) ? `<button class="got" data-xg="${u.id}">פתק נוסף</button>` : ''}${self(u) ? '' : `<button class="rm" data-rm="${u.id}">הסרה</button>`}</div></td></tr>`).join('') ||
     `<tr><td colspan="5" class="empty">${people.length ? 'לא נמצאו מורשים' : 'הרשימה ריקה. אפשר להוסיף אנשים או לייבא מאקסל'}</td></tr>`;
 }
 $('uq').addEventListener('input', () => renderUsers(false));
@@ -470,7 +475,7 @@ $('ulist').onclick = async e => {
   if (error) { toast(errText(error)); return; }
   toast(u.full_name + ' הוסר – לא יוכל להתחבר'); renderUsers();
 };
-const normRole = r => { r = (r || '').trim(); return r.startsWith('ספק:') ? r : r === 'מנהל' ? 'מנהל' : 'חניך'; };
+const normRole = r => { r = (r || '').trim(); return r.startsWith('ספק:') ? r : ['מנהל', 'חברה כלכלית'].includes(r) ? r : 'חניך'; };
 async function upsertPeople(rows) {
   const clean = rows.map(r => ({ full_name: r.full_name.trim(), email: r.email.trim().toLowerCase(), ...parseRole(normRole(r.role)), active: true }))
     .filter(r => r.full_name && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email));
@@ -547,4 +552,65 @@ $('s-list').onclick = async e => {
 // לא לקרוא ל-Supabase מתוך ה-callback עצמו (נעילה פנימית) – לכן setTimeout
 sb.auth.onAuthStateChange((event) => { if (event === 'SIGNED_IN' && cur === 'boot') setTimeout(route, 0); });
 route();
+
+/* ---------- ממשק החברה הכלכלית ---------- */
+let eRows = [];
+const addDays = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return isoIL(d); };
+function ePreset(p) {
+  const t = today();
+  const r = { today: [t, t], yday: [addDays(t, -1), addDays(t, -1)], week: [addDays(t, -6), t], month: [monthStart(), t] };
+  if (p === 'prev') { const f = addDays(monthStart(), -1).slice(0, 8) + '01'; r.prev = [f, addDays(monthStart(), -1)]; }
+  [$('e-from').value, $('e-to').value] = r[p];
+  document.querySelectorAll('#e-pre [data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p));
+  renderE();
+}
+$('e-pre').onclick = e => { const b = e.target.closest('[data-p]'); if (b) ePreset(b.dataset.p); };
+['e-from', 'e-to'].forEach(id => $(id).addEventListener('change', () => { document.querySelectorAll('#e-pre [data-p]').forEach(b => b.setAttribute('aria-pressed', 'false')); renderE(); }));
+$('e-sup').addEventListener('change', renderE);
+$('e-q').addEventListener('input', () => eList());
+const eSt = o => o.cancelled_at ? 'cx' : o.collected_at ? 'ok' : 'wait';
+async function renderE() {
+  let f = $('e-from').value, t = $('e-to').value; if (!f || !t) return;
+  if (f > t) { [f, t] = [t, f]; $('e-from').value = f; $('e-to').value = t; }
+  const s = $('e-sup').value;
+  try { eRows = await rpc('orders_report', { p_from: f, p_to: t, p_supplier: s ? +s : null, p_cancelled: true }); } catch (e) { toast(errText(e)); return; }
+  const live = eRows.filter(o => !o.cancelled_at);
+  $('e-range').textContent = f === t ? `${dow(f)} ${dmy(f)}` : `${dmy(f)}‏ – ${dmy(t)}‏`;
+  countUp($('e-k1'), live.length); countUp($('e-k2'), live.filter(o => o.collected_at).length);
+  countUp($('e-k3'), live.filter(o => !o.collected_at).length); countUp($('e-k4'), eRows.length - live.length);
+  // לפי ספק
+  const sups = supSorted().filter(x => eRows.some(o => o.supplier_id === x.id));
+  const cnt = (id, k) => eRows.filter(o => o.supplier_id === id && eSt(o) === k).length;
+  const row = (n, a, b, c) => `<td class="num"><b>${a + b}</b></td><td class="num">${a}</td><td class="num">${b}</td><td class="num">${c}</td>`;
+  $('e-sups').innerHTML = sups.map(x => `<tr><td>${esc(x.name)}</td>${row(x.name, cnt(x.id, 'ok'), cnt(x.id, 'wait'), cnt(x.id, 'cx'))}</tr>`).join('') +
+    (sups.length > 1 ? `<tr class="tot"><td>סה״כ</td>${row('', live.filter(o => o.collected_at).length, live.filter(o => !o.collected_at).length, eRows.length - live.length)}</tr>` : '') ||
+    '<tr><td colspan="5" class="empty">אין הזמנות בטווח הזה</td></tr>';
+  // לפי יום
+  const days = [...new Set(live.map(o => o.meal_day))].sort().reverse();
+  const dsups = supSorted().filter(x => live.some(o => o.supplier_id === x.id));
+  $('e-dhead').innerHTML = `<th>תאריך</th>${dsups.map(x => `<th class="num">${esc(x.name)}</th>`).join('')}<th class="num">סה״כ</th>`;
+  $('e-days').innerHTML = days.map(d => { const r = live.filter(o => o.meal_day === d);
+    return `<tr><td>${dow(d)} ${dmy(d)}</td>${dsups.map(x => `<td class="num">${r.filter(o => o.supplier_id === x.id).length || '·'}</td>`).join('')}<td class="num"><b>${r.length}</b></td></tr>`; }).join('') ||
+    '<tr><td class="empty">אין ארוחות בטווח הזה</td></tr>';
+  eList();
+}
+function eList() {
+  const q = $('e-q').value.trim().toLowerCase();
+  const r = eRows.filter(o => !q || (o.eater_name || '').toLowerCase().includes(q) || (o.supplier || '').toLowerCase().includes(q));
+  $('e-cnt').textContent = r.length + ' שורות';
+  const st = o => o.cancelled_at ? '<span class="pill cx">בוטל</span>' : o.collected_at ? `<span class="pill ok">נאסף ${hm(o.collected_at)}</span>` : '<span class="pill wait">לא נאסף</span>';
+  $('e-list').innerHTML = r.slice(0, 400).map(o => `<tr><td>${dmy(o.meal_day)}</td><td>${hm(o.created_at)}</td><td>${esc(o.supplier)}</td><td>${esc(o.eater_name)}${o.extra_reason ? ' <span class="pill xt">פתק נוסף</span>' : ''}</td><td>${st(o)}</td></tr>`).join('') +
+    (r.length > 400 ? `<tr><td colspan="5" class="empty">מוצגות 400 השורות הראשונות. הקובץ לאקסל כולל את כולן</td></tr>` : '') ||
+    '<tr><td colspan="5" class="empty">אין הזמנות</td></tr>';
+}
+$('e-xl').onclick = () => {
+  if (!eRows.length) { toast('אין נתונים לייצוא בטווח הזה'); return; }
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const lines = [['תאריך', 'שעת הזמנה', 'ספק', 'שם', 'פתק נוסף', 'סטטוס', 'שעת איסוף'].map(q).join(',')]
+    .concat([...eRows].reverse().map(o => [dmy(o.meal_day), hm(o.created_at), o.supplier, o.eater_name, o.extra_reason ? 'כן' : '',
+      o.cancelled_at ? 'בוטל' : o.collected_at ? 'נאסף' : 'לא נאסף', o.collected_at ? hm(o.collected_at) : ''].map(q).join(',')));
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `הזמנות_${$('e-from').value}_${$('e-to').value}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
 })();

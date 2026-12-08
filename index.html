@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 
@@ -135,9 +135,10 @@
       <div class="rcard" style="--c:var(--g)"><b>חניך</b><span>רואה רק את ממשק הזמנת הארוחה: מזמין ארוחה אחת ביום ומציג פתק בקופה.</span></div>
       <div class="rcard" style="--c:var(--sup)"><b>ספק</b><span>רואה רק את ממשק הספק של הספק שנבחר לו: ההזמנות אצלו בזמן אמת וסימון איסוף.</span></div>
       <div class="rcard" style="--c:var(--kam)"><b>מנהל</b><span>רואה את כל הממשקים: הזמנת ארוחה, ממשק קמ״ט (הרשאות, ביטולים, פתקים נוספים, סיכומים) וכל ממשקי הספקים.</span></div>
+      <div class="rcard" style="--c:var(--eco)"><b>חברה כלכלית</b><span>רואה רק את ממשק החברה הכלכלית: ניטור ההזמנות בכל הספקים, היום ואחורה. צפייה בלבד.</span></div>
     </div>
     <div class="card pane" id="imp" hidden style="margin-top:14px">
-      <h2>ייבוא רשימה</h2><p class="mut" style="margin:0 0 8px">מדביקים שורות מאקסל: שם מלא, מייל, תפקיד (חניך או מנהל; ספקים מגדירים ידנית ברשימה). שורה לכל אדם.</p>
+      <h2>ייבוא רשימה</h2><p class="mut" style="margin:0 0 8px">מדביקים שורות מאקסל: שם מלא, מייל, תפקיד (חניך, מנהל או חברה כלכלית; ספקים מגדירים ידנית ברשימה). שורה לכל אדם.</p>
       <textarea id="imp-x" aria-label="שורות לייבוא" dir="rtl" placeholder="ישראל ישראלי, israel@gmail.com, חניך"></textarea>
       <div style="margin-top:10px"><button class="btn pri" id="imp-go" style="background:var(--kam);border-color:var(--kam)">הוספה לרשימה</button></div>
     </div>
@@ -153,6 +154,36 @@
 </section>
 
 <!-- ספק -->
+<section id="econ" data-scr hidden>
+<header><div class="wrap top">
+  <div class="brand"><i style="background:var(--eco)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></i>ממשק החברה הכלכלית</div>
+  <button class="out" data-switch hidden>החלפת ממשק</button><button class="out" data-out>התנתקות</button>
+</div></header>
+<main class="wrap">
+  <div class="head"><div><div class="mut" id="e-range"></div><h1>ניטור הזמנות בכל הספקים</h1></div><span class="live"><i class="dot"></i>מתעדכן בזמן אמת</span></div>
+  <div class="card pane" style="margin-top:14px">
+    <div class="chips" id="e-pre" role="group" aria-label="טווח מהיר"><button data-p="today" aria-pressed="true">היום</button><button data-p="yday" aria-pressed="false">אתמול</button><button data-p="week" aria-pressed="false">7 ימים אחרונים</button><button data-p="month" aria-pressed="false">החודש</button><button data-p="prev" aria-pressed="false">החודש הקודם</button></div>
+    <div class="tools" style="margin:12px 0 0"><input type="date" id="e-from" aria-label="מתאריך"><span class="mut">עד</span><input type="date" id="e-to" aria-label="עד תאריך"><select id="e-sup" aria-label="ספק"></select></div>
+  </div>
+  <div class="kpis" style="margin-top:16px">
+    <div class="card kpi"><span>ארוחות שהוזמנו</span><b id="e-k1">–</b></div>
+    <div class="card kpi"><span>נאספו</span><b id="e-k2">–</b></div>
+    <div class="card kpi"><span>לא נאספו</span><b id="e-k3">–</b></div>
+    <div class="card kpi"><span>בוטלו</span><b id="e-k4">–</b></div>
+  </div>
+  <div class="cols" style="margin-top:16px">
+    <div class="card pane"><h2>לפי ספק</h2><div class="scroll"><table><thead><tr><th>ספק</th><th class="num">ארוחות</th><th class="num">נאספו</th><th class="num">לא נאספו</th><th class="num">בוטלו</th></tr></thead><tbody id="e-sups"></tbody></table></div><p class="note" style="margin:10px 0 0">"ארוחות" = נאספו + לא נאספו. הזמנות שבוטלו לא נספרות.</p></div>
+    <div class="card pane"><h2>לפי יום</h2><div class="scroll"><table><thead><tr id="e-dhead"></tr></thead><tbody id="e-days"></tbody></table></div></div>
+  </div>
+  <div class="card pane" style="margin-top:16px">
+    <div class="head" style="margin-bottom:10px"><h2 style="margin:0">פירוט הזמנות</h2><button class="btn" id="e-xl">הורדה לאקסל</button></div>
+    <div class="tools"><input type="search" id="e-q" placeholder="חיפוש לפי שם או ספק" aria-label="חיפוש בפירוט"></div>
+    <div class="mut" id="e-cnt" style="margin-bottom:6px"></div>
+    <div class="scroll" id="e-lw"><table><thead><tr><th>תאריך</th><th>שעה</th><th>ספק</th><th>שם</th><th>סטטוס</th></tr></thead><tbody id="e-list"></tbody></table></div>
+  </div>
+</main>
+</section>
+
 <section id="supv" data-scr hidden>
 <header><div class="wrap top">
   <div class="brand"><i style="background:var(--sup)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/></svg></i><span id="sname"></span><select id="s-pick" hidden aria-label="בחירת ספק" style="width:auto;min-height:40px"></select></div>
@@ -238,8 +269,8 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js"></script>
-<script src="menus.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=13"></script>
+<script src="menus.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
