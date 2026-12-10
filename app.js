@@ -49,7 +49,6 @@ setInterval(() => {
 function showErr(id, msg) { const e = $(id); e.textContent = msg; e.hidden = !msg; }
 function errText(error) {
   const m = error?.message || String(error || '');
-  if (/Invalid login credentials/i.test(m)) return 'שם משתמש או סיסמה שגויים';
   if (/fetch|network/i.test(m)) return 'אין חיבור לשרת. בדוק אינטרנט ונסה שוב';
   return m || 'אירעה שגיאה';
 }
@@ -173,8 +172,10 @@ function renderCal() {
   $('m-label').textContent = monthRows.length === 1 ? 'ארוחה החודש' : 'ארוחות החודש';
 }
 async function cadetHome() {
-  try { [tickets, monthRows, extras, cancelled] = await Promise.all([rpc('my_tickets'), rpc('my_month', { p_from: monthStart() }), me.can_order ? rpc('my_extras') : [], rpc('my_cancelled_today')]); }
+  let sp;
+  try { [tickets, monthRows, extras, cancelled, sp] = await Promise.all([rpc('my_tickets'), rpc('my_month', { p_from: monthStart() }), me.can_order ? rpc('my_extras') : [], rpc('my_cancelled_today'), sb.from('suppliers').select('id,name,active').order('id')]); }
   catch (e) { toast(errText(e)); return; }
+  if (sp && sp.data) suppliers = sp.data;
   const mine = tickets.find(t => t.mine && !t.extra_reason);
   if (!extras.length) extraMode = false;
   const h = +new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: TZ }).format(new Date());
@@ -353,9 +354,21 @@ async function renderToday() {
     const bx = $('bars'); bx.classList.toggle('still', bx.dataset.n === String(act.length)); bx.dataset.n = act.length;
     bx.innerHTML = act.map((s, i) => `<div class="bar"><b title="${esc(s.name)}">${esc(s.name)}</b><div class="track"><i style="width:${c[i] / mx * 100}%;background:${COLORS[(s.id - 1) % COLORS.length]}"></i></div><em>${c[i]}</em></div>`).join('');
     $('recent').innerHTML = t.slice(0, 10).map(o => `<tr><td>${hm(o.created_at)}</td><td>${esc(o.eater_name)} ${o.extra_reason ? `<span class="pill xt" title="${esc(o.extra_reason)}">פתק נוסף</span>` : ''}${o.collector_name ? `<span class="by">נאסף ע״י ${esc(o.collector_name)}</span>` : ''}</td><td>${esc(o.supplier)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">עוד אין הזמנות היום</td></tr>';
-    renderExtras();
+    renderExtras(); renderSupToggles();
   } catch (e) { toast(errText(e)); }
 }
+function renderSupToggles() {
+  $('suplist').innerHTML = supSorted().map(s => `<tr><td>${esc(s.name)}</td><td>${s.active ? '<span class="pill ok">פתוח להזמנות</span>' : '<span class="pill wait">בקרוב דיגיטלי</span>'}</td><td>${s.active ? `<button class="rm" data-sx="${s.id}">סגירה</button>` : `<button class="got" data-so="${s.id}">פתיחה להזמנות</button>`}</td></tr>`).join('');
+}
+$('suplist').onclick = async e => {
+  const b = e.target.closest('[data-so],[data-sx]'); if (!b) return;
+  const open = !!b.dataset.so, id = +(b.dataset.so || b.dataset.sx), s = suppliers.find(x => x.id === id);
+  if (!b.dataset.armed) { b.dataset.armed = '1'; const t = b.textContent; b.textContent = 'ללחוץ שוב לאישור'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = t; } }, 4000); return; }
+  b.disabled = true;
+  const { error } = await sb.from('suppliers').update({ active: open }).eq('id', id);
+  if (error) { toast(errText(error)); b.disabled = false; return; }
+  s.active = open; toast(s.name + (open ? ' פתוח להזמנות' : ' נסגר להזמנות')); renderToday();
+};
 const supOpts = all => (all ? '<option value="">כל הספקים</option>' : '') + suppliers.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
 let ordersCache = [];
 async function renderOrders(refetch = true) {
